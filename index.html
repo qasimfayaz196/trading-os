@@ -50,7 +50,7 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
 <div id="home">
   <div><div class="mono" style="color:var(--gold);font-size:12px;letter-spacing:.08em">MY TRADING OS</div><h1 style="font-size:30px">Choose a section</h1></div>
   <div class="cards">
-    <a class="hc" id="jl" href="journal.html"><span>📒</span><b>Trading Journal</b><small>Trades, P/L, equity, analytics</small></a>
+    <button class="hc" id="jl"><span>📒</span><b>Trading Journal</b><small>Trades, P/L, equity, analytics</small></button>
     <button class="hc" id="goFx"><span>📊</span><b>Fundamentals <i class="bellx">🔔</i></b><small>Scores, COT, calendar</small></button>
   </div>
 </div>
@@ -109,13 +109,28 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
 import{getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,setDoc,writeBatch}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
-const JOURNAL_URL='journal.html';   // change if your journal file has another name
-if(location.search.includes('share='))location.replace(JOURNAL_URL+location.search); // old share links keep working
+const JOURNAL_URL='journal.html';   // fallback only — the page now finds your journal file by itself (see findJournal)
 const db=getFirestore(initializeApp({apiKey:"AIzaSyAHZk_0J62Xs3r6zzgawtcy65QDprrDotA",authDomain:"my-trading-os.firebaseapp.com",projectId:"my-trading-os",storageBucket:"my-trading-os.firebasestorage.app",messagingSenderId:"1076295999471",appId:"1:1076295999471:web:c24b6e71f435d25a5c201a"}));
 try{document.documentElement.dataset.theme=localStorage.getItem('myTradingOsTheme')||'dark'}catch{}
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;function toast(m,e){const t=$('toast');t.textContent=m;t.className=e?'err':'';t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)}
-$('jl').href=JOURNAL_URL;
+//<jf>
+async function findJournal(){
+  try{const s=localStorage.getItem('journalFile');if(s){const r=await fetch(encodeURI(s),{method:'HEAD'});if(r.ok)return s}}catch{}
+  const h=location.hostname,p=location.pathname.split('/').filter(Boolean);
+  if(!h.endsWith('.github.io'))return JOURNAL_URL;
+  const owner=h.split('.')[0],repo=p.length&&!p[0].includes('.')?p[0]:h;
+  for(const dir of['','docs']){
+    let list;try{list=await(await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${dir}`)).json()}catch{continue}
+    if(!Array.isArray(list))continue;
+    for(const f of list.filter(f=>/\.html?$/i.test(f.name)&&f.name.toLowerCase()!=='index.html')){
+      try{const t=await(await fetch(encodeURI(f.name))).text();if(t.includes('strategySelect')){try{localStorage.setItem('journalFile',f.name)}catch{}return f.name}}catch{}}}
+  return null;
+}
+//</jf>
+async function openJournal(extra=''){toast('Journal dhoond raha hoon…');const f=await findJournal();if(f)location.href=encodeURI(f)+extra;else toast('Journal file nahi mili — GitHub repo me dekhein',1)}
+$('jl').onclick=()=>openJournal();
+if(location.search.includes('share='))openJournal(location.search); // old share links keep working
 const view=v=>{document.body.dataset.view=v;scrollTo(0,0)};$('goFx').onclick=()=>view('fx');$('goHome').onclick=()=>view('home');
 
 /* ---------- scoring ---------- */
