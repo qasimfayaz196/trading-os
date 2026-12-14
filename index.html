@@ -25,10 +25,12 @@ button:hover,.pill:hover{border-color:var(--gold)}button.on{border-color:var(--g
 .pill i{font-style:normal;font-weight:600}.pos{color:var(--win)}.neg{color:var(--loss)}.neu{color:var(--dim)}.dim{color:var(--dim);font-size:12px;padding:6px 0}
 .panel,.sub{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}.sub{background:var(--p2)}
 .st{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}.st span{float:right;font-weight:700}
-.two{display:grid;grid-template-columns:350px 1fr;gap:16px}@media(max-width:900px){.two{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin-bottom:14px}.g3>.sub,.g3>.panel{margin-bottom:0}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}.totbox{display:flex;align-items:center;gap:10px;margin-left:auto}
+@media(max-width:1000px){.g3{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
 input,select,textarea{background:var(--p2);border:1px solid var(--line);color:var(--text);padding:6px 8px;font-size:12px;outline:none}
 input:focus,textarea:focus{border-color:var(--gold)}textarea{width:100%;min-height:80px}
-.ir{display:grid;grid-template-columns:1fr 78px 78px 32px;gap:5px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
+.ir{display:grid;grid-template-columns:1fr 66px 66px 30px;gap:5px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
 .ir input{width:100%;padding:4px 6px}.chip{text-align:center;font-size:12px;font-weight:600}
 .tone{display:flex;gap:4px;align-items:center;justify-content:space-between;padding-top:8px;font-size:12px;color:var(--dim)}
 .bias{padding:6px 10px;border-radius:4px;text-align:center;font-weight:700;font-family:'IBM Plex Mono',monospace;font-size:13px;display:inline-block}
@@ -37,7 +39,11 @@ input:focus,textarea:focus{border-color:var(--gold)}textarea{width:100%;min-heig
 table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex Mono',monospace}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
 #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:6px;font-size:13px;display:none;z-index:99;background:#1c3a2c;color:#6FCBA6;border:1px solid var(--win)}
 #toast.err{background:#3a1c14;color:#E48A6B;border-color:var(--loss)}
-#rm{position:fixed;right:16px;bottom:16px;z-index:60;display:none;flex-direction:column;align-items:flex-end;gap:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:1000px){.g2{grid-template-columns:1fr}}
+#dk{position:fixed;top:0;right:0;height:100vh;width:min(440px,92vw);background:var(--panel);border-left:1px solid var(--gold);z-index:70;transform:translateX(105%);transition:transform .25s;padding:14px;overflow:auto;box-shadow:-10px 0 30px rgba(0,0,0,.4)}
+#dk.open{transform:none}
+#dkt{position:fixed;right:0;top:42%;z-index:69;writing-mode:vertical-rl;padding:14px 8px;background:var(--gold);color:#12141A;border:0;border-radius:10px 0 0 10px;font-weight:600;font-size:13px;cursor:pointer}
+#rm{position:fixed;right:16px;bottom:16px;z-index:110;display:none;flex-direction:column;align-items:flex-end;gap:10px}
 #rmp{width:330px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #rmb{width:54px;height:54px;border-radius:50%;background:var(--gold);color:#12141A;font-size:22px;border:0;position:relative;animation:pl 1.6s infinite}
 #rmb i{position:absolute;top:-4px;right:-4px;background:var(--loss);color:#fff;border-radius:10px;font:600 11px 'IBM Plex Mono',monospace;padding:2px 6px}
@@ -77,33 +83,75 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
     <div id="gres"></div>
   </div>
 
-  <div class="two">
-    <div>
-      <select id="ccy" style="width:100%;margin-bottom:12px;font-weight:600"></select>
-      <div id="ed"></div>
-      <div class="sub"><div style="display:flex;justify-content:space-between;align-items:center"><span class="st" style="margin:0">Total (incl. risk)</span><b id="tot" class="mono" style="font-size:26px">0</b></div><div id="tbias" class="bias neut" style="margin-top:8px">Neutral / No Trade</div></div>
-      <button id="save" style="width:100%">Save Currency Data</button>
+  <div class="panel">
+    <div class="bar">
+      <select id="ccy" style="font-weight:600"></select>
+      <div class="totbox"><span class="st" style="margin:0">Total (incl. risk)</span><b id="tot" class="mono" style="font-size:24px">0</b><div id="tbias" class="bias neut">Neutral / No Trade</div></div>
+      <button id="save">Save Currency Data</button>
     </div>
-    <div>
-      <div class="panel">
-        <div class="st">COT — paste anything here (Tradingster page, or the clean CSV)</div>
-        <textarea id="cotbox" placeholder="Ctrl+A on the Tradingster COT page, then paste here. Gold / DXY is detected by its CFTC code."></textarea>
-        <div style="display:flex;gap:8px;margin:6px 0 10px;flex-wrap:wrap;align-items:center"><button id="cotgo">Import</button><input type="file" id="cotfile" accept=".csv,.txt"><span id="cotmsg" class="dim"></span></div>
-        <div id="cot"></div>
-      </div>
-      <div class="panel">
-        <div class="st">Economic Calendar (ForexFactory paste — only your 14 indicators are kept)</div>
-        <textarea id="calbox" placeholder="Ctrl+A on ForexFactory calendar, paste here"></textarea>
-        <button id="calparse" style="width:100%;margin-top:6px">Parse &amp; Preview</button>
-        <div id="calprev" style="overflow-x:auto;margin-top:8px"></div>
-        <button id="calimp" style="display:none;width:100%;margin-top:8px">Import Events</button>
-      </div>
-      <div class="panel"><div class="st">Upcoming Events</div><div id="up"></div></div>
+    <div id="ed" class="g3"></div>
+  </div>
+
+  <div class="g3">
+    <div class="panel" style="grid-column:span 2"><div class="st">COT — Non-Commercial positioning</div><div id="cot" class="g2"></div></div>
+    <div class="panel"><div class="st">Upcoming Events</div><div id="up"></div></div>
+  </div>
+
+  <button id="dkt" title="Paste COT / Calendar data">📥 Import</button>
+  <div id="dk">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>📥 Paste data</b><button id="dkx">Hide →</button></div>
+    <div class="sub">
+      <div class="st">COT — Tradingster page or the clean CSV</div>
+      <textarea id="cotbox" placeholder="Ctrl+A on the Tradingster COT page, then paste here. Gold / DXY is detected by its CFTC code."></textarea>
+      <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button id="cotgo">Import</button><input type="file" id="cotfile" accept=".csv,.txt" style="max-width:200px"></div>
+      <div id="cotmsg" class="dim"></div>
+    </div>
+    <div class="sub">
+      <div class="st">Economic Calendar — ForexFactory (only your 14 indicators are kept)</div>
+      <textarea id="calbox" placeholder="Ctrl+A on ForexFactory calendar, paste here"></textarea>
+      <button id="calparse" style="width:100%;margin-top:6px">Parse &amp; Preview</button>
+      <div id="calprev" style="overflow-x:auto;margin-top:8px"></div>
+      <button id="calimp" style="display:none;width:100%;margin-top:8px">Import Events</button>
     </div>
   </div>
 </div>
 
 <div id="rm"><div id="rmp"></div><button id="rmb" title="Data pending">📅<i>0</i></button></div>
+
+<script type="text/plain" id="jp-tab">
+<button data-tab="calculator" class="ro-hide">Position Calculator</button>
+    <button data-tab="lists" class="ro-hide">⚙ Lists</button></script>
+<script type="text/plain" id="jp-pane">
+<section class="tabpane" id="pane-lists"><div class="panel"><h3>⚙ Lists</h3>
+  <div class="sub" style="margin-bottom:16px;max-width:none">Yahan jo bhi add ya remove karein wo Add Trade ke dropdowns me khud aa jata hai (sab devices par). Instruments / currency yahan nahi hain, wo pehle jaisi hi rahengi.</div>
+  <div id="listsGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px"></div></div></section>
+  <footer>My Trading OS · data synced live via Firebase</footer></script>
+<script type="text/plain" id="jp-js">
+const ENTRY_TFS=[...TIMEFRAMES];
+const LISTS={tf:['Trade Timeframe',TIMEFRAMES],etf:['Entry Timeframe',ENTRY_TFS],reason:['Reason of Trade',REASONS],mistake:['Mistakes',MISTAKES]};
+const listsRef=doc(db,'meta','journalLists');
+function renderLists(){
+  const g=document.getElementById('listsGrid');if(!g)return;
+  g.innerHTML=Object.entries(LISTS).map(([k,[t,a]])=>`<div class="subcard"><div class="subcard-title">${t}</div>
+    <div class="row" style="margin-bottom:10px"><input type="text" id="li-${k}" placeholder="New item…" autocomplete="off" style="flex:1;min-width:0"><button class="btn" data-add="${k}">Add</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${a.map((x,i)=>`<span class="badge be" style="display:inline-flex;gap:8px;align-items:center;font-size:11px;padding:4px 8px">${escapeHtml(x)}<b data-del="${k}" data-i="${i}" style="cursor:pointer;color:var(--loss)">✕</b></span>`).join('')||'<span class="sub">Empty</span>'}</div></div>`).join('');
+}
+async function saveLists(){
+  if(typeof readOnlyMode!=='undefined'&&readOnlyMode)return;
+  try{await setDoc(listsRef,{tf:[...TIMEFRAMES],etf:[...ENTRY_TFS],reason:[...REASONS],mistake:[...MISTAKES]});showToast('✓ List saved','success')}
+  catch(e){showToast('✗ '+e.message,'error')}
+}
+document.addEventListener('click',e=>{
+  const ad=e.target.closest&&e.target.closest('[data-add]'),dl=e.target.closest&&e.target.closest('[data-del]');
+  if(ad){const k=ad.dataset.add,inp=document.getElementById('li-'+k),v=inp.value.trim().replace(/["<>]/g,''),a=LISTS[k][1];
+    if(!v)return;if(a.some(x=>x.toLowerCase()===v.toLowerCase())){showToast('Already in the list','error');return}
+    a.push(v);renderLists();saveLists();try{renderReasons()}catch(_){}}
+  if(dl){LISTS[dl.dataset.del][1].splice(+dl.dataset.i,1);renderLists();saveLists();try{renderReasons()}catch(_){}}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('li-')){const b=document.querySelector('[data-add="'+e.target.id.slice(3)+'"]');if(b)b.click()}});
+onSnapshot(listsRef,s=>{if(s.exists()){const d=s.data();for(const k in LISTS){if(Array.isArray(d[k])){const a=LISTS[k][1];a.splice(0,a.length,...d[k])}}}renderLists();try{renderReasons()}catch(_){}});
+renderLists();
+</script>
 
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
@@ -128,9 +176,37 @@ async function findJournal(){
   return null;
 }
 //</jf>
-async function openJournal(extra=''){toast('Journal dhoond raha hoon…');const f=await findJournal();if(f)location.href=encodeURI(f)+extra;else toast('Journal file nahi mili — GitHub repo me dekhein',1)}
+/* The journal file itself is NOT edited: it is fetched, upgraded in memory (adds the ⚙ Lists tab) and shown full-screen.
+   If any anchor line is not found exactly once, the untouched original journal is opened instead. */
+const raw=id=>$(id).textContent.replace(/^\n/,'');
+function patchJournal(t){
+  const P=[
+    ['makeSearchable("f-tf","dd-tf",TIMEFRAMES,null,"f-entrytf");',raw('jp-js')+'makeSearchable("f-tf","dd-tf",TIMEFRAMES,null,"f-entrytf");'],
+    ['makeSearchable("f-entrytf","dd-entrytf",TIMEFRAMES,null,"f-instrument");','makeSearchable("f-entrytf","dd-entrytf",ENTRY_TFS,null,"f-instrument");'],
+    ['<button data-tab="calculator" class="ro-hide">Position Calculator</button>',raw('jp-tab')],
+    ['<footer>My Trading OS · data synced live via Firebase</footer>',raw('jp-pane')],
+    ['const stats = REASONS.map(r=>{','const stats = [...new Set([...REASONS,...trades.map(t=>t.reason).filter(Boolean)])].map(r=>{'],
+    ['const url = `${location.origin}${location.pathname}?share=${currentStrategyId}`;','const url = `${parent.location.origin}${parent.location.pathname}?share=${currentStrategyId}`;'],
+    ['const urlParams = new URLSearchParams(location.search);','const urlParams = new URLSearchParams(window.__SEARCH ?? location.search);'],
+    ['<head>','<head><script>window.__SEARCH='+JSON.stringify(location.search)+'<\/script>']
+  ];
+  for(const[a,b]of P){if(t.split(a).length!==2)return null;t=t.replace(a,()=>b)}
+  return t;
+}
+async function openJournal(){
+  toast('Journal khol raha hoon…');
+  const f=await findJournal();
+  if(!f){toast('Journal file nahi mili — GitHub repo me dekhein',1);return}
+  let html=null;try{html=patchJournal(await(await fetch(encodeURI(f))).text())}catch{}
+  if(!html){toast('Lists upgrade apply nahi hua — original journal khol raha hoon',1);setTimeout(()=>location.href=encodeURI(f)+location.search,1500);return}
+  const fr=document.createElement('iframe');fr.srcdoc=html;fr.allow='clipboard-write';
+  fr.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:100;background:#12141A';
+  const b=document.createElement('button');b.textContent='🏠 Home';b.style.cssText='position:fixed;left:12px;bottom:12px;z-index:101';
+  b.onclick=()=>{fr.remove();b.remove()};
+  document.body.append(fr,b);
+}
 $('jl').onclick=()=>openJournal();
-if(location.search.includes('share='))openJournal(location.search); // old share links keep working
+if(location.search.includes('share='))openJournal(); // old share links keep working
 const view=v=>{document.body.dataset.view=v;scrollTo(0,0)};$('goFx').onclick=()=>view('fx');$('goHome').onclick=()=>view('home');
 
 /* ---------- scoring ---------- */
@@ -291,7 +367,7 @@ async function cotImport(t){
   if(/^market\s*,\s*code\s*,\s*date/i.test(t))rows=parseCsv(t);else{const r=parseTrad(t);if(r)rows=[r]}
   if(!rows.length){$('cotmsg').textContent='✗ Not recognised (only Gold 088691 and USD Index 098662 are supported).';toast('✗ COT not recognised',1);return}
   try{for(let i=0;i<rows.length;i+=400){const b=writeBatch(db);rows.slice(i,i+400).forEach(r=>b.set(doc(db,'cotReports',r.market+'_'+r.date),r));await b.commit()}
-    const last=rows.reduce((a,r)=>r.date>a.date?r:a,rows[0]);$('cotmsg').textContent=`✓ ${rows.length} row(s) · ${last.market} · latest ${last.date}`;$('cotbox').value='';toast('✓ COT saved')}
+    const last=rows.reduce((a,r)=>r.date>a.date?r:a,rows[0]);$('cotmsg').textContent=`✓ ${rows.length} row(s) · ${last.market} · latest ${last.date}`;$('cotbox').value='';toast('✓ COT saved — '+last.market+' '+last.date);dk(false)}
   catch(e){toast('✗ '+e.message,1)}
 }
 $('cotgo').onclick=()=>cotImport($('cotbox').value);
@@ -308,7 +384,7 @@ $('calparse').onclick=()=>{
 $('calimp').onclick=async()=>{
   const rows=[...$('calprev').querySelectorAll('tr')].slice(1).filter(r=>r.cells.length>=7);
   try{await Promise.all(rows.map(r=>{const c=[...r.cells].map(x=>x.textContent.trim());return addDoc(collection(db,'fxEvents'),{date:c[0],time:c[1],currency:c[2],event:c[3],val1:c[4],val2:c[5],val3:c[6],createdAt:Date.now()})}));
-    $('calprev').innerHTML='';$('calbox').value='';$('calimp').style.display='none';toast('✓ '+rows.length+' events imported')}catch(e){toast('✗ '+e.message,1)}
+    $('calprev').innerHTML='';$('calbox').value='';$('calimp').style.display='none';toast('✓ '+rows.length+' events imported');dk(false)}catch(e){toast('✗ '+e.message,1)}
 };
 const evDT=e=>{if(!e.date)return null;const m=(e.time||'').match(/^(\d{1,2}):(\d{2})(am|pm)$/i);if(!m)return new Date(e.date+'T00:00:00');let h=+m[1];const ap=m[3].toLowerCase();if(ap==='pm'&&h!==12)h+=12;if(ap==='am'&&h===12)h=0;return new Date(e.date+'T'+String(h).padStart(2,'0')+':'+m[2]+':00')};
 function upcoming(){
