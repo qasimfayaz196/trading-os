@@ -126,6 +126,12 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
   <div class="sub" style="margin-bottom:16px;max-width:none">Yahan jo bhi add ya remove karein wo Add Trade ke dropdowns me khud aa jata hai (sab devices par). Instruments / currency yahan nahi hain, wo pehle jaisi hi rahengi.</div>
   <div id="listsGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px"></div></div></section>
   <footer>My Trading OS · data synced live via Firebase</footer></script>
+<script type="text/plain" id="jp-val">
+{const o=(editingId&&trades.find(t=>t.id===editingId))||{};
+ const bad=[['Trade timeframe',tf,TIMEFRAMES,o.timeframe],['Entry timeframe',entrytf,ENTRY_TFS,o.entryTimeframe],['Reason',reason,REASONS,o.reason],['Mistake',mistake,MISTAKES,o.mistake]]
+  .find(([,v,a,old])=>v&&!a.some(x=>x.toUpperCase()===v.toUpperCase())&&String(old||'').toUpperCase()!==v.toUpperCase());
+ if(bad){msg.textContent='"'+bad[1]+'" '+bad[0]+' list me nahi hai — pehle ⚙ Lists me add karein.';return}}
+</script>
 <script type="text/plain" id="jp-js">
 const ENTRY_TFS=[...TIMEFRAMES];
 const LISTS={tf:['Trade Timeframe',TIMEFRAMES],etf:['Entry Timeframe',ENTRY_TFS],reason:['Reason of Trade',REASONS],mistake:['Mistakes',MISTAKES]};
@@ -134,7 +140,7 @@ function renderLists(){
   const g=document.getElementById('listsGrid');if(!g)return;
   g.innerHTML=Object.entries(LISTS).map(([k,[t,a]])=>`<div class="subcard"><div class="subcard-title">${t}</div>
     <div class="row" style="margin-bottom:10px"><input type="text" id="li-${k}" placeholder="New item…" autocomplete="off" style="flex:1;min-width:0"><button class="btn" data-add="${k}">Add</button></div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px">${a.map((x,i)=>`<span class="badge be" style="display:inline-flex;gap:8px;align-items:center;font-size:11px;padding:4px 8px">${escapeHtml(x)}<b data-del="${k}" data-i="${i}" style="cursor:pointer;color:var(--loss)">✕</b></span>`).join('')||'<span class="sub">Empty</span>'}</div></div>`).join('');
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${a.map((x,i)=>{const pk=k==='reason'?'mistake':k==='mistake'?'reason':null,also=pk&&LISTS[pk][1].some(y=>y.toLowerCase()===x.toLowerCase())?`<i style="font-style:normal;color:var(--gold)" title="Same name also exists in the other list — removing here does not remove it there">also in ${LISTS[pk][0]}</i>`:'';return `<span class="badge be" style="display:inline-flex;gap:8px;align-items:center;font-size:11px;padding:4px 8px">${escapeHtml(x)}${also}<b data-del="${k}" data-i="${i}" style="cursor:pointer;color:var(--loss)">✕</b></span>`}).join('')||'<span class="sub">Empty</span>'}</div></div>`).join('');
 }
 async function saveLists(){
   if(typeof readOnlyMode!=='undefined'&&readOnlyMode)return;
@@ -185,7 +191,8 @@ function patchJournal(t){
     ['makeSearchable("f-entrytf","dd-entrytf",TIMEFRAMES,null,"f-instrument");','makeSearchable("f-entrytf","dd-entrytf",ENTRY_TFS,null,"f-instrument");'],
     ['<button data-tab="calculator" class="ro-hide">Position Calculator</button>',raw('jp-tab')],
     ['<footer>My Trading OS · data synced live via Firebase</footer>',raw('jp-pane')],
-    ['const stats = REASONS.map(r=>{','const stats = [...new Set([...REASONS,...trades.map(t=>t.reason).filter(Boolean)])].map(r=>{'],
+    ['const keys = Object.keys(groups);','const keys = Object.keys(groups).filter(k=>MISTAKES.some(m=>m.toLowerCase()===k.toLowerCase()));'],
+    ['const record = {',raw('jp-val')+'const record = {'],
     ['const url = `${location.origin}${location.pathname}?share=${currentStrategyId}`;','const url = `${parent.location.origin}${parent.location.pathname}?share=${currentStrategyId}`;'],
     ['const urlParams = new URLSearchParams(location.search);','const urlParams = new URLSearchParams(window.__SEARCH ?? location.search);'],
     ['<head>','<head><script>window.__SEARCH='+JSON.stringify(location.search)+'<\/script>']
@@ -262,7 +269,7 @@ function meter(){
   document.querySelectorAll('[data-yield]').forEach(b=>b.classList.toggle('on',b.dataset.yield===fx.yieldTrend));
   document.querySelectorAll('[data-yield2]').forEach(b=>b.classList.toggle('on',b.dataset.yield2===fx.yield2Trend));
 }
-onSnapshot(doc(db,'meta','fxFundamentals'),s=>{fx={riskEnvironment:'neutral',yieldTrend:'Flat',yield2Trend:'Flat',...(s.exists()?s.data():{})};meter();editor();gauge()});
+onSnapshot(doc(db,'meta','fxFundamentals'),s=>{fx={riskEnvironment:'neutral',yieldTrend:'Flat',yield2Trend:'Flat',...(s.exists()?s.data():{})};meter();editor();gauge();fxLoaded=true;autoRoll()});
 
 /* ---------- gauge pair search ---------- */
 $('plist').innerHTML=ALL.flatMap(b=>ALL.filter(q=>q!==b).map(q=>`<option value="${b}${q}">`)).join('');
@@ -296,12 +303,26 @@ function gauge(){
 //<pure>
 const MK={'088691':'GOLD','098662':'USD_INDEX'};
 function parseTrad(t){
-  const code=(t.match(/Code-(\d+)/)||[])[1],date=(t.match(/AS OF:\s*(\d{4}-\d{2}-\d{2})/)||[])[1],mk=MK[code];
+  const date=(t.match(/as of:?\s*(\d{4}-\d{2}-\d{2})/i)||[])[1],code=(t.match(/Code-(\d+)/)||[])[1];
+  let mk=MK[code];if(!mk){if(/GOLD\s*-\s*COMMODITY EXCHANGE/i.test(t))mk='GOLD';else if(/(U\.?S\.? DOLLAR|USD) INDEX/i.test(t))mk='USD_INDEX'}
+  if(!mk||!date)return null;
+  const num=s=>+s.replace(/[,+]/g,''),n=s=>(s.match(/[+-]?\d[\d,]*/g)||[]).map(num);let r=null;
+  /* layout 1: desktop page — one row holding 9 numbers */
   const a=t.match(/Open Interest:\s*([\d,]+)[^\n]*\n([^\n]+)/),c=t.match(/Changes[^\n]*\n([^\n]+)/);
-  if(!mk||!date||!a)return null;
-  const n=s=>(s.match(/[+-]?[\d,]*\d/g)||[]).map(x=>+x.replace(/[,+]/g,'')),v=n(a[2]),ch=c?n(c[1]):[];
-  if(v.length<9)return null;
-  return{market:mk,code,date,oi:+a[1].replace(/,/g,''),nc_long:v[0],nc_short:v[1],nc_spread:v[2],nc_net:v[0]-v[1],c_long:v[3],c_short:v[4],c_net:v[3]-v[4],nr_long:v[7],nr_short:v[8],chg_nc_long:ch[0]??0,chg_nc_short:ch[1]??0};
+  if(a){const v=n(a[2]);if(v.length>=9){const ch=c?n(c[1]):[];r={nc_long:v[0],nc_short:v[1],nc_spread:v[2],c_long:v[3],c_short:v[4],nr_long:v[7],nr_short:v[8],chg_nc_long:ch[0]??0,chg_nc_short:ch[1]??0}}}
+  /* layout 2: stacked page — one block per trader group, read by its label */
+  if(!r){
+    const L=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),H=/^(non-commercial|commercial|total|non-reportable)$/i;
+    const blk=name=>{const i=L.findIndex(l=>l.toLowerCase()===name);if(i<0)return{pos:[],chg:[]};let j=L.findIndex((l,k)=>k>i&&H.test(l));if(j<0)j=L.length;
+      const pos=[],chg=[];let mode=pos;for(const l of L.slice(i+1,j)){if(/^changes/i.test(l)){mode=chg;continue}if(/percent|number of traders/i.test(l))break;if(/^[+\-\d,\s]+$/.test(l))n(l).forEach(x=>mode.push(x))}
+      return{pos,chg}};
+    const NC=blk('non-commercial'),C=blk('commercial'),NR=blk('non-reportable');
+    if(NC.pos.length>=2)r={nc_long:NC.pos[0],nc_short:NC.pos[1],nc_spread:NC.pos[2]??0,c_long:C.pos[0]??0,c_short:C.pos[1]??0,nr_long:NR.pos[0]??0,nr_short:NR.pos[1]??0,chg_nc_long:NC.chg[0]??0,chg_nc_short:NC.chg[1]??0};
+  }
+  if(!r)return null;
+  const oiM=t.match(/Open Interest:\s*([\d,]+)/i);
+  r.oi=oiM?num(oiM[1]):r.nc_long+r.nc_spread+r.c_long+r.nr_long; // OI = NC long + spreads + C long + NR long
+  return{market:mk,code:code||Object.keys(MK).find(k=>MK[k]===mk),date,...r,nc_net:r.nc_long-r.nc_short,c_net:r.c_long-r.c_short};
 }
 function parseCsv(t){
   const L=t.trim().split(/\r?\n/),h=L[0].split(',').map(x=>x.trim());
@@ -344,19 +365,23 @@ function cotCalc(){const out={};
       pct,bias:pct>=60?'Long':pct<=40?'Short':'Neutral',crowded:enough&&(pct>=90||pct<=10),n:r.length,enough,age:Math.floor((Date.now()-new Date(L.date))/864e5)}}
   return out}
 function oiChart(v,d){
-  if(v.length<2)return'';const W=300,H=64,mn=Math.min(...v),mx=Math.max(...v),R=mx-mn||1;
-  const l=v.map((y,i)=>(i?'L':'M')+((i/(v.length-1))*W).toFixed(1)+' '+(H-4-((y-mn)/R)*(H-10)).toFixed(1)).join(' ');
-  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:64px;margin-top:6px"><path d="${l} L${W} ${H} L0 ${H} Z" fill="rgba(201,162,75,.15)"/><path d="${l}" fill="none" stroke="var(--gold)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
-  <div class="mono dim" style="display:flex;justify-content:space-between"><span>${d[0]} · low ${mn.toLocaleString()}</span><span>high ${mx.toLocaleString()} · ${d[d.length-1]}</span></div>`}
+  if(v.length<2)return'';const W=300,H=64,mn=Math.min(...v),mx=Math.max(...v),R=mx-mn||1,n=v.length;
+  const pt=(y,i)=>((i/(n-1))*W).toFixed(1)+' '+(H-4-((y-mn)/R)*(H-10)).toFixed(1);
+  const l=v.map((y,i)=>(i?'L':'M')+pt(y,i)).join(' '),col=v[n-1]>v[n-2]?'var(--win)':v[n-1]<v[n-2]?'var(--loss)':'var(--dim)';
+  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:64px;margin-top:6px"><path d="${l} L${W} ${H} L0 ${H} Z" fill="rgba(201,162,75,.12)"/><path d="${l}" fill="none" stroke="var(--gold)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+  <path d="M${pt(v[n-2],n-2)} L${pt(v[n-1],n-1)}" fill="none" stroke="${col}" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+  <div class="mono dim" style="display:flex;justify-content:space-between"><span>${d[0]}</span><span>${d[n-1]}</span></div>`}
 function bell(){let n=0;for(const[m,o]of Object.entries(cotB)){let s='';try{s=localStorage.getItem('cotSeen_'+m)||''}catch{}if(o.L.date>s)n++}document.querySelectorAll('.bellx').forEach(x=>x.style.display=n?'inline':'none')}
 document.querySelectorAll('.bellx').forEach(x=>x.addEventListener('click',e=>{if(x.closest('#goFx'))return;e.stopPropagation();for(const[m,o]of Object.entries(cotB))try{localStorage.setItem('cotSeen_'+m,o.L.date)}catch{};bell()}));
+const cc=x=>x>0?'var(--win)':x<0?'var(--loss)':'var(--dim)',ar=x=>x>0?'▲':x<0?'▼':'•',sg=x=>(x>0?'+':'')+x.toLocaleString();
 function cotRender(){
   cotB=cotCalc();
   $('cot').innerHTML=Object.entries(cotB).map(([m,o])=>`<div class="sub"><div class="st">${m==='GOLD'?'GOLD (COMEX)':'USD INDEX (DXY)'} · ${o.L.date} · ${o.age}d old<span>${o.bias}${o.crowded?' ⚡':''}</span></div>
-  <div class="cr"><span>Non-Comm Long</span><b>${o.L.nc_long.toLocaleString()}</b></div><div class="cr"><span>Non-Comm Short</span><b>${o.L.nc_short.toLocaleString()}</b></div>
+  <div class="cr"><span>Non-Comm Long</span><b style="color:${cc(o.L.chg_nc_long)}">${o.L.nc_long.toLocaleString()} <i style="font-style:normal">${ar(o.L.chg_nc_long)} ${sg(o.L.chg_nc_long)}</i></b></div>
+  <div class="cr"><span>Non-Comm Short</span><b style="color:${cc(-o.L.chg_nc_short)}">${o.L.nc_short.toLocaleString()} <i style="font-style:normal">${ar(o.L.chg_nc_short)} ${sg(o.L.chg_nc_short)}</i></b></div>
   <div class="cr"><span>Net</span><b>${o.L.nc_net.toLocaleString()} <i class="${cls(o.dnet)}" style="font-style:normal">${o.dnet>0?'▲':o.dnet<0?'▼':'•'} ${sn(o.dnet)}</i></b></div>
   <div class="cr"><span>Position in range (${o.n} wks)</span><b>${o.pct}%</b></div>
-  <div class="cr"><span>Open Interest</span><b>${o.L.oi.toLocaleString()} <i class="${cls(o.doi)}" style="font-style:normal">${o.doi>0?'▲':o.doi<0?'▼':'•'} ${sn(o.doi)}</i></b></div>
+  <div class="cr"><span>Open Interest vs last week</span><b style="color:${cc(o.doi)}">${o.doi>0?'▲ increased':o.doi<0?'▼ decreased':'• unchanged'}</b></div>
   ${oiChart(o.oi,o.dates)}
   <div class="dim">${o.enough?(o.crowded?'⚡ Crowded — extreme positioning':'Not crowded'):'Crowded check needs 52+ weeks of history'}</div></div>`).join('')||'<div class="dim">No COT data yet — paste above.</div>';
   bell();gauge();
@@ -394,8 +419,28 @@ function upcoming(){
   $('up').querySelectorAll('.x').forEach(b=>b.onclick=()=>deleteDoc(doc(db,'fxEvents',b.dataset.id)).catch(e=>toast('✗ '+e.message,1)));
 }
 onSnapshot(collection(db,'fxEvents'),s=>{events=[];s.forEach(d=>{const x={id:d.id,...d.data()};if(evKey(x.event))events.push(x)}); // only your 14 indicators; everything else is ignored everywhere (list, popup, notification)
-  upcoming();rmRender()});
+  upcoming();rmRender();autoRoll()});
 /* ---------- pending-data reminder (stays until you add the value) ---------- */
+//<roll>
+/* 15 minutes before a release: this indicator's Actual moves into Previous and Actual is emptied, ready for the new figure.
+   Only runs inside the 15-minute window BEFORE the event (never after it), once per indicator, and only after your saved data has loaded. */
+let fxLoaded=false;const rolling=new Set();
+function autoRoll(){
+  if(!fxLoaded)return;const now=Date.now(),seen=new Set();
+  for(const e of events){
+    if(e.done||e.rolled||rolling.has(e.id))continue;
+    const d=evDT(e),m=evKey(e.event);if(!d||!m||!(now>=d-9e5&&now<d))continue;
+    const sibs=events.filter(x=>!x.done&&x.currency===e.currency&&x.date===e.date&&(evKey(x.event)||[]).join()===m.join());
+    sibs.forEach(x=>rolling.add(x.id));
+    const gk=[e.currency,...m,e.date].join('|');if(seen.has(gk))continue;seen.add(gk);
+    const c=fx[e.currency]?.[m[0]]?.[m[1]]||{};
+    setDoc(doc(db,'meta','fxFundamentals'),{[e.currency]:{[m[0]]:{[m[1]]:{prev:c.actual||c.prev||'',actual:''}}}},{merge:true})
+      .then(()=>Promise.all(sibs.map(x=>setDoc(doc(db,'fxEvents',x.id),{rolled:true},{merge:true}))))
+      .then(()=>toast('🔄 '+e.currency+' '+m[1].toUpperCase()+': Actual → Previous, ab naya Actual dalein'))
+      .catch(er=>{sibs.forEach(x=>rolling.delete(x.id));toast('✗ '+er.message,1)});
+  }
+}
+//</roll>
 let rmOpen=true;const rmSeen=new Set();
 const pending=()=>{const n=Date.now();return events.filter(e=>{if(e.done)return false;const d=evDT(e);return d&&n>=d-9e5&&n<=+d+432e5})}; // 15 min before .. 12 h after
 const doneEv=ev=>setDoc(doc(db,'fxEvents',ev.id),{done:true,doneAt:Date.now()},{merge:true});
@@ -411,7 +456,7 @@ function rmRender(){
       const m=evKey(e.event),late=evDT(e)<Date.now(),lab=m?G[m[0]].i.find(x=>x[0]===m[1])[1]:'';
       return `<div class="sub" data-id="${e.id}"><div class="st">${esc(e.currency)} · ${esc(e.time)} · ${late?'<b class="neg">release ho chuka?</b>':'jald'}</div>
       <div style="font-size:13px;margin-bottom:6px">${esc(e.event)}</div>
-      ${m?`<div style="display:flex;gap:6px"><input class="rv" placeholder="Actual" style="flex:1;min-width:0"><button class="ra">Add</button></div><div class="dim">→ ${esc(e.currency)} · ${lab} (purana actual Prev ban jayega)</div>`:''}
+      ${m?`<div style="display:flex;gap:6px"><input class="rv" placeholder="Actual" style="flex:1;min-width:0"><button class="ra">Add</button></div><div class="dim">→ ${esc(e.currency)} · ${lab} (pichla actual Previous me shift ho chuka hai)</div>`:''}
       <button class="rs" style="margin-top:4px">Skip</button></div>`}).join('');
 }
 $('rmb').onclick=()=>{rmOpen=!rmOpen;rmRender()};
@@ -428,7 +473,7 @@ $('rmp').onclick=async e=>{
       toast('✓ '+cc+' '+m[1].toUpperCase()+' added')}catch(er){toast('✗ '+er.message,1)}}
 };
 $('rmp').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('rv'))e.target.closest('[data-id]').querySelector('.ra').click()});
-setInterval(rmRender,30000);
+setInterval(()=>{rmRender();autoRoll()},30000);
 
 if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
 setInterval(()=>{if(!('Notification' in window)||Notification.permission!=='granted')return;events.forEach(e=>{const d=evDT(e);if(!d||e.done)return;const x=d-Date.now();
