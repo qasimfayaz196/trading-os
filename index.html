@@ -206,6 +206,7 @@ async function openJournal(){
   document.body.append(fr,b);
 }
 $('jl').onclick=()=>openJournal();
+const dk=o=>$('dk').classList.toggle('open',o);$('dkt').onclick=()=>dk(true);$('dkx').onclick=()=>dk(false);addEventListener('keydown',e=>{if(e.key==='Escape')dk(false)});
 if(location.search.includes('share='))openJournal(); // old share links keep working
 const view=v=>{document.body.dataset.view=v;scrollTo(0,0)};$('goFx').onclick=()=>view('fx');$('goHome').onclick=()=>view('home');
 
