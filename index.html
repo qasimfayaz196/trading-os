@@ -40,9 +40,16 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
 #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:6px;font-size:13px;display:none;z-index:99;background:#1c3a2c;color:#6FCBA6;border:1px solid var(--win)}
 #toast.err{background:#3a1c14;color:#E48A6B;border-color:var(--loss)}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:1000px){.g2{grid-template-columns:1fr}}
-#dk{position:fixed;top:0;right:0;height:100vh;width:min(440px,92vw);background:var(--panel);border-left:1px solid var(--gold);z-index:70;transform:translateX(105%);transition:transform .25s;padding:14px;overflow:auto;box-shadow:-10px 0 30px rgba(0,0,0,.4)}
+#dk{position:fixed;top:0;right:0;height:100vh;width:min(620px,96vw);background:var(--panel);border-left:1px solid var(--gold);z-index:70;transform:translateX(105%);transition:transform .25s;padding:14px;overflow:auto;box-shadow:-10px 0 30px rgba(0,0,0,.4)}
 #dk.open{transform:none}
-#dkt{position:fixed;right:0;top:42%;z-index:69;writing-mode:vertical-rl;padding:14px 8px;background:var(--gold);color:#12141A;border:0;border-radius:10px 0 0 10px;font-weight:600;font-size:13px;cursor:pointer}
+.dock{position:fixed;right:0;top:34%;z-index:69;display:flex;flex-direction:column;gap:6px}
+.dockb{writing-mode:vertical-rl;padding:14px 8px;background:var(--gold);color:#12141A;border:0;border-radius:10px 0 0 10px;font-weight:600;font-size:13px;cursor:pointer}
+#dk[data-size=full]{width:100vw}.dkh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.pill.on{border-color:var(--gold);color:var(--gold)}
+.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 10px}.cg>div{display:flex;flex-direction:column;gap:5px}.cg small{color:var(--dim);font-size:11px}
+.bg{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700}
+.pl{display:inline-block;width:fit-content;padding:3px 9px;border-radius:5px;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:#fff}
+.pl.up{background:#4faf8e}.pl.dn{background:#e06666}.pl.z{background:var(--p2);color:var(--dim)}
 #rm{position:fixed;right:16px;bottom:16px;z-index:110;display:none;flex-direction:column;align-items:flex-end;gap:10px}
 #rmp{width:330px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #rmb{width:54px;height:54px;border-radius:50%;background:var(--gold);color:#12141A;font-size:22px;border:0;position:relative;animation:pl 1.6s infinite}
@@ -92,14 +99,20 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
     <div id="ed" class="g3"></div>
   </div>
 
-  <div class="g3">
-    <div class="panel" style="grid-column:span 2"><div class="st">COT — Non-Commercial positioning</div><div id="cot" class="g2"></div></div>
-    <div class="panel"><div class="st">Upcoming Events</div><div id="up"></div></div>
-  </div>
+  <div class="panel" id="cotMain" style="display:none"><div class="st">COT — Non-Commercial positioning</div><div id="cot" class="g2"></div></div>
+  <div class="panel"><div class="st">Upcoming Events</div><div id="up" style="overflow-x:auto"></div></div>
 
-  <button id="dkt" title="Paste COT / Calendar data">📥 Import</button>
-  <div id="dk">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b>📥 Paste data</b><button id="dkx">Hide →</button></div>
+  <div class="dock">
+    <button class="dockb" data-pane="imp">📥 Import</button>
+    <button class="dockb" data-pane="cot">📈 COT <i class="bellx">🔔</i></button>
+    <button class="dockb" data-pane="ast">⚙ Assets</button>
+  </div>
+  <div id="dk" data-size="half">
+    <div class="dkh">
+      <div id="dktabs"><button class="dtab" data-pane="imp">📥 Import</button> <button class="dtab" data-pane="cot">📈 COT</button> <button class="dtab" data-pane="ast">⚙ Assets</button></div>
+      <div><button id="dksz">⛶ Full</button> <button id="dkx">Hide →</button></div>
+    </div>
+    <div id="pane-imp">
     <div class="sub">
       <div class="st">COT — Tradingster page or the clean CSV</div>
       <textarea id="cotbox" placeholder="Ctrl+A on the Tradingster COT page, then paste here. Gold / DXY is detected by its CFTC code."></textarea>
@@ -112,6 +125,17 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
       <button id="calparse" style="width:100%;margin-top:6px">Parse &amp; Preview</button>
       <div id="calprev" style="overflow-x:auto;margin-top:8px"></div>
       <button id="calimp" style="display:none;width:100%;margin-top:8px">Import Events</button>
+    </div>
+    </div>
+    <div id="pane-cot" style="display:none">
+      <div id="cotChips"></div>
+      <div id="cotBody"></div>
+      <button id="cotbk" style="margin-top:10px">⬇ Backup all COT data (CSV)</button>
+    </div>
+    <div id="pane-ast" style="display:none">
+      <div class="st">Assets shown on the main page</div>
+      <div class="dim" style="margin-bottom:8px">Sirf jo select karein wo main page par (strength bar, editor, COT) nazar aayega. Baqi yahin side par rehte hain. USD editor me hamesha mojood rehta hai kyunke gold ka score us se banta hai.</div>
+      <div id="astList"></div>
     </div>
   </div>
 </div>
@@ -213,7 +237,12 @@ async function openJournal(){
   document.body.append(fr,b);
 }
 $('jl').onclick=()=>openJournal();
-const dk=o=>$('dk').classList.toggle('open',o);$('dkt').onclick=()=>dk(true);$('dkx').onclick=()=>dk(false);addEventListener('keydown',e=>{if(e.key==='Escape')dk(false)});
+const dk=o=>$('dk').classList.toggle('open',o);
+function showPane(p){['imp','cot','ast'].forEach(x=>$('pane-'+x).style.display=x===p?'':'none');document.querySelectorAll('.dtab').forEach(b=>b.classList.toggle('on',b.dataset.pane===p));if(p==='cot'){markSeen();cotView()}if(p==='ast')astRender()}
+document.querySelectorAll('.dockb,.dtab').forEach(b=>b.onclick=()=>{showPane(b.dataset.pane);dk(true)});
+$('dkx').onclick=()=>dk(false);
+$('dksz').onclick=()=>{const d=$('dk'),f=d.dataset.size==='full';d.dataset.size=f?'half':'full';$('dksz').textContent=f?'⛶ Full':'◧ Half'};
+addEventListener('keydown',e=>{if(e.key==='Escape')dk(false)});
 if(location.search.includes('share='))openJournal(); // old share links keep working
 const view=v=>{document.body.dataset.view=v;scrollTo(0,0)};$('goFx').onclick=()=>view('fx');$('goHome').onclick=()=>view('home');
 
@@ -231,13 +260,14 @@ const sec=(k,d)=>G[k].i.reduce((t,[key,,inv])=>t+isc(d?.[key]?.prev,d?.[key]?.ac
 const tone=t=>t==='hawkish'?1:t==='dovish'?-1:0;
 const riskS=(c,e)=>{const s=e==='risk-off'?1:e==='risk-on'?-1:0;return HAVEN.includes(c)?s:RISKC.includes(c)?-s:0};
 const yS=y=>y==='Rising'?-1:y==='Falling'?1:0; // rising yields = bearish for metals
-let fx={riskEnvironment:'neutral',yieldTrend:'Flat',yield2Trend:'Flat'},cotB={},cur='USD',tn='neutral';
+let fx={riskEnvironment:'neutral',yieldTrend:'Flat',yield2Trend:'Flat'},cotB={},cur='USD',tn='neutral',ui={assets:['USD','XAU'],cotMain:false};
 const cb=c=>{const d=fx[c]||{};return{Econ:sec('econ',d.econ),Jobs:sec('job',d.job),Inflation:sec('inflation',d.inflation)+tone(d.inflation?.tone),Yield:0,Yield2:0,Risk:riskS(c,fx.riskEnvironment)}};
 const mb=()=>{const u=fx.USD||{},e=fx.riskEnvironment;return{Econ:-sec('econ',u.econ),Jobs:-sec('job',u.job),Inflation:-(sec('inflation',u.inflation)+tone(u.inflation?.tone)),Yield:yS(fx.yieldTrend),Yield2:yS(fx.yield2Trend),Risk:e==='risk-off'?1:e==='risk-on'?-1:0}};
 const F=c=>MET.includes(c)?mb():cb(c),sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 
 /* ---------- editor ---------- */
-$('ccy').innerHTML=CCY.map(c=>`<option>${c}</option>`).join('');
+function ccyOpts(){const o=[...new Set(['USD',...CCY.filter(c=>ui.assets.includes(c))])];if(!o.includes(cur))cur='USD';$('ccy').innerHTML=o.map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('')}
+ccyOpts();
 $('ccy').onchange=e=>{cur=e.target.value;editor()};
 function editor(){
   const d=fx[cur]||{};tn=d.inflation?.tone||'neutral';
@@ -263,7 +293,7 @@ document.querySelectorAll('[data-risk],[data-yield],[data-yield2]').forEach(b=>b
   b.dataset.risk?{riskEnvironment:b.dataset.risk}:b.dataset.yield?{yieldTrend:b.dataset.yield}:{yield2Trend:b.dataset.yield2},{merge:true}).catch(e=>toast('✗ '+e.message,1)));
 
 function meter(){
-  $('meter').innerHTML=ALL.map(c=>[c,sum(F(c))]).sort((a,b)=>b[1]-a[1]).map(([c,t])=>`<span class="pill" data-c="${c}">${c} <i class="${cls(t)}">${sn(t)}</i></span>`).join('');
+  $('meter').innerHTML=shownAssets().map(c=>[c,sum(F(c))]).sort((a,b)=>b[1]-a[1]).map(([c,t])=>`<span class="pill" data-c="${c}">${c} <i class="${cls(t)}">${sn(t)}</i></span>`).join('');
   $('meter').querySelectorAll('.pill').forEach(p=>p.onclick=()=>{const c=p.dataset.c;if(CCY.includes(c)){cur=c;$('ccy').value=c;editor()}else{$('pin').value=c+'USD';gauge()}});
   document.querySelectorAll('[data-risk]').forEach(b=>b.classList.toggle('on',b.dataset.risk===fx.riskEnvironment));
   document.querySelectorAll('[data-yield]').forEach(b=>b.classList.toggle('on',b.dataset.yield===fx.yieldTrend));
@@ -283,7 +313,7 @@ function gauge(){
   const Fb=mu&&b==='USD'?Z:F(b),Fq=mu&&q==='USD'?Z:F(q),bT=sum(Fb),qT=sum(Fq),gap=bT-qT,bd=band(gap); // metal score already contains USD, so USD leg is zeroed (no double count)
   let bu=0,be=0;Object.keys(Z).forEach(k=>{const d=Fb[k]-Fq[k];if(d>0)bu++;else if(d<0)be++});
   const opp=gap>=0?be:bu,conv=Math.abs(gap)>=4&&opp<=1?'HIGH':Math.abs(gap)>=2?'MODERATE':'LOW';
-  const dir=c=>{const o=c==='XAU'?cotB.GOLD:c==='USD'?cotB.USD_INDEX:null;return o?(o.bias==='Long'?1:o.bias==='Short'?-1:0):0};
+  const dir=c=>{const o=cotB[ASSET_MK[c]];return o?(o.bias==='Long'?1:o.bias==='Short'?-1:0):0};
   const sup=(mu&&b==='USD'?0:dir(b))-(mu&&q==='USD'?0:dir(q));
   const cot=(gap>=2&&sup>0)||(gap<=-2&&sup<0)?'✓ COT confirm':(gap>=2&&sup<0)||(gap<=-2&&sup>0)?'⚠ COT ulta hai':'COT: confirmation nahi';
   const f=(Math.max(-10,Math.min(10,gap))+10)/20,[nx,ny]=pt(f,64),tot=(bu+be)||1;
@@ -301,10 +331,11 @@ function gauge(){
 }
 
 //<pure>
-const MK={'088691':'GOLD','098662':'USD_INDEX'};
+const MK={'088691':'GOLD','084691':'SILVER','098662':'USD_INDEX','099741':'EUR','096742':'GBP','097741':'JPY','092741':'CHF','090741':'CAD','232741':'AUD','112741':'NZD'};
+const MT=[[/GOLD\s*-\s*COMMODITY/i,'GOLD'],[/SILVER\s*-\s*COMMODITY/i,'SILVER'],[/(U\.?S\.? DOLLAR|USD) INDEX/i,'USD_INDEX'],[/EURO FX/i,'EUR'],[/BRITISH POUND|POUND STERLING/i,'GBP'],[/JAPANESE YEN/i,'JPY'],[/SWISS FRANC/i,'CHF'],[/CANADIAN DOLLAR/i,'CAD'],[/AUSTRALIAN DOLLAR/i,'AUD'],[/(NEW ZEALAND|NZ) DOLLAR/i,'NZD']];
 function parseTrad(t){
   const date=(t.match(/as of:?\s*(\d{4}-\d{2}-\d{2})/i)||[])[1],code=(t.match(/Code-(\d+)/)||[])[1];
-  let mk=MK[code];if(!mk){if(/GOLD\s*-\s*COMMODITY EXCHANGE/i.test(t))mk='GOLD';else if(/(U\.?S\.? DOLLAR|USD) INDEX/i.test(t))mk='USD_INDEX'}
+  const mk=MK[code]||(MT.find(x=>x[0].test(t))||[])[1];
   if(!mk||!date)return null;
   const num=s=>+s.replace(/[,+]/g,''),n=s=>(s.match(/[+-]?\d[\d,]*/g)||[]).map(num);let r=null;
   /* layout 1: desktop page — one row holding 9 numbers */
@@ -355,43 +386,90 @@ const evKey=n=>{const m=EVMAP.find(x=>x[0].test(n));return m?[m[1],m[2]]:null};
 //</pure>
 
 /* ---------- COT ---------- */
-let cotRows=[];
+const ASSET_MK={USD:'USD_INDEX',XAU:'GOLD',XAG:'SILVER',EUR:'EUR',GBP:'GBP',JPY:'JPY',CHF:'CHF',CAD:'CAD',AUD:'AUD',NZD:'NZD'};
+const MK_NAME={GOLD:'GOLD (COMEX)',SILVER:'SILVER (COMEX)',USD_INDEX:'USD INDEX (DXY)',EUR:'EURO FX',GBP:'BRITISH POUND',JPY:'JAPANESE YEN',CHF:'SWISS FRANC',CAD:'CANADIAN DOLLAR',AUD:'AUSTRALIAN DOLLAR',NZD:'NZ DOLLAR'};
+const shownAssets=()=>ALL.filter(a=>ui.assets.includes(a));
+let cotRows=[],cotSel=null,cotRange='1Y',cotStep='W';
 function cotCalc(){const out={};
-  for(const m of['GOLD','USD_INDEX']){
+  for(const m of Object.values(MK)){
     const r=cotRows.filter(x=>x.market===m).sort((a,b)=>a.date<b.date?-1:1);if(!r.length)continue;
     const L=r[r.length-1],P=r[r.length-2],nets=r.map(x=>x.nc_net),mn=Math.min(...nets),mx=Math.max(...nets);
     const pct=mx>mn?Math.round((L.nc_net-mn)/(mx-mn)*100):50,enough=r.length>=52;
-    out[m]={L,dnet:P?L.nc_net-P.nc_net:(L.chg_nc_long||0)-(L.chg_nc_short||0),doi:P?L.oi-P.oi:0,oi:r.map(x=>x.oi),dates:r.map(x=>x.date),
+    out[m]={L,dnet:P?L.nc_net-P.nc_net:(L.chg_nc_long||0)-(L.chg_nc_short||0),doi:P?L.oi-P.oi:0,
       pct,bias:pct>=60?'Long':pct<=40?'Short':'Neutral',crowded:enough&&(pct>=90||pct<=10),n:r.length,enough,age:Math.floor((Date.now()-new Date(L.date))/864e5)}}
   return out}
-function oiChart(v,d){
-  if(v.length<2)return'';const W=300,H=64,mn=Math.min(...v),mx=Math.max(...v),R=mx-mn||1,n=v.length;
-  const pt=(y,i)=>((i/(n-1))*W).toFixed(1)+' '+(H-4-((y-mn)/R)*(H-10)).toFixed(1);
-  const l=v.map((y,i)=>(i?'L':'M')+pt(y,i)).join(' '),col=v[n-1]>v[n-2]?'var(--win)':v[n-1]<v[n-2]?'var(--loss)':'var(--dim)';
-  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:64px;margin-top:6px"><path d="${l} L${W} ${H} L0 ${H} Z" fill="rgba(201,162,75,.12)"/><path d="${l}" fill="none" stroke="var(--gold)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
-  <path d="M${pt(v[n-2],n-2)} L${pt(v[n-1],n-1)}" fill="none" stroke="${col}" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
-  <div class="mono dim" style="display:flex;justify-content:space-between"><span>${d[0]}</span><span>${d[n-1]}</span></div>`}
-function bell(){let n=0;for(const[m,o]of Object.entries(cotB)){let s='';try{s=localStorage.getItem('cotSeen_'+m)||''}catch{}if(o.L.date>s)n++}document.querySelectorAll('.bellx').forEach(x=>x.style.display=n?'inline':'none')}
-document.querySelectorAll('.bellx').forEach(x=>x.addEventListener('click',e=>{if(x.closest('#goFx'))return;e.stopPropagation();for(const[m,o]of Object.entries(cotB))try{localStorage.setItem('cotSeen_'+m,o.L.date)}catch{};bell()}));
-const cc=x=>x>0?'var(--win)':x<0?'var(--loss)':'var(--dim)',ar=x=>x>0?'▲':x<0?'▼':'•',sg=x=>(x>0?'+':'')+x.toLocaleString();
-function cotRender(){
-  cotB=cotCalc();
-  $('cot').innerHTML=Object.entries(cotB).map(([m,o])=>`<div class="sub"><div class="st">${m==='GOLD'?'GOLD (COMEX)':'USD INDEX (DXY)'} · ${o.L.date} · ${o.age}d old<span>${o.bias}${o.crowded?' ⚡':''}</span></div>
-  <div class="cr"><span>Non-Comm Long</span><b style="color:${cc(o.L.chg_nc_long)}">${o.L.nc_long.toLocaleString()} <i style="font-style:normal">${ar(o.L.chg_nc_long)} ${sg(o.L.chg_nc_long)}</i></b></div>
-  <div class="cr"><span>Non-Comm Short</span><b style="color:${cc(-o.L.chg_nc_short)}">${o.L.nc_short.toLocaleString()} <i style="font-style:normal">${ar(o.L.chg_nc_short)} ${sg(o.L.chg_nc_short)}</i></b></div>
-  <div class="cr"><span>Net</span><b>${o.L.nc_net.toLocaleString()} <i class="${cls(o.dnet)}" style="font-style:normal">${o.dnet>0?'▲':o.dnet<0?'▼':'•'} ${sn(o.dnet)}</i></b></div>
+//<cotui>
+const cc=x=>x>0?'var(--win)':x<0?'var(--loss)':'var(--dim)',sg=x=>(x>0?'+':'')+x.toLocaleString();
+const fk=v=>{const a=Math.abs(v);return(v<0?'-':'')+(a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':a)};
+function cardHTML(m,o){const L=o.L,pl=x=>`<span class="pl ${x>0?'up':x<0?'dn':'z'}">${sg(x)}</span>`;
+  return`<div class="sub"><div class="st">${MK_NAME[m]} · ${L.date} · ${o.age}d old<span>${o.bias}${o.crowded?' ⚡':''}</span></div>
+  <div class="cg"><div><small>Non-Comm Long</small><span class="bg">${L.nc_long.toLocaleString()}</span>${pl(L.chg_nc_long)}</div>
+  <div><small>Non-Comm Short</small><span class="bg">${L.nc_short.toLocaleString()}</span>${pl(L.chg_nc_short)}</div>
+  <div><small>Net</small><span class="bg">${L.nc_net.toLocaleString()}</span>${pl(o.dnet)}</div></div>
   <div class="cr"><span>Position in range (${o.n} wks)</span><b>${o.pct}%</b></div>
   <div class="cr"><span>Open Interest vs last week</span><b style="color:${cc(o.doi)}">${o.doi>0?'▲ increased':o.doi<0?'▼ decreased':'• unchanged'}</b></div>
-  ${oiChart(o.oi,o.dates)}
-  <div class="dim">${o.enough?(o.crowded?'⚡ Crowded — extreme positioning':'Not crowded'):'Crowded check needs 52+ weeks of history'}</div></div>`).join('')||'<div class="dim">No COT data yet — paste above.</div>';
-  bell();gauge();
+  <div class="dim">${o.enough?(o.crowded?'⚡ Crowded — extreme positioning':'Not crowded'):'Crowded check needs 52+ weeks of history'} · green = added, red = cut</div></div>`}
+function series(m){
+  let r=cotRows.filter(x=>x.market===m).sort((a,b)=>a.date<b.date?-1:1);if(!r.length)return[];
+  const mon={'1M':1,'3M':3,'6M':6,'1Y':12,'2Y':24,'5Y':60,'10Y':120}[cotRange];
+  if(mon){const s=new Date(r[r.length-1].date);s.setMonth(s.getMonth()-mon);const ss=s.toISOString().slice(0,10);r=r.filter(x=>x.date>=ss)}
+  if(cotStep!=='W'){const g=new Map();r.forEach(x=>g.set(cotStep==='M'?x.date.slice(0,7):x.date.slice(0,4),x));r=[...g.values()]} // last report of each month / year
+  return r}
+function chart(r,withNet){
+  if(r.length<2)return'<div class="dim">Is range / step me chart ke liye kam data hai — bara range ya Week chunein.</div>';
+  const W=900,H=240,L=58,Rm=withNet?58:14,T=10,B=26,n=r.length,iw=W-L-Rm,ih=H-T-B;
+  const sc=v=>{let a=Math.min(...v),b=Math.max(...v);if(a===b){a-=1;b+=1}const p=(b-a)*.06;return[a-p,b+p]};
+  const oi=r.map(x=>x.oi),[o0,o1]=sc(oi),X=i=>L+i/(n-1)*iw,Yo=v=>T+ih-(v-o0)/(o1-o0)*ih;
+  let net=[],n0=0,n1=1,Yn=()=>0;if(withNet){net=r.map(x=>x.nc_net);[n0,n1]=sc(net);Yn=v=>T+ih-(v-n0)/(n1-n0)*ih}
+  const path=(v,Y)=>v.map((y,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(y).toFixed(1)).join(' ');
+  const grid=[0,1,2,3,4].map(k=>{const y=T+ih*k/4;return`<line x1="${L}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width=".6"/><text x="${L-6}" y="${y+3}" text-anchor="end" font-size="10" fill="var(--dim)">${fk(o1-(o1-o0)*k/4)}</text>`+(withNet?`<text x="${W-Rm+6}" y="${y+3}" font-size="10" fill="var(--win)">${fk(n1-(n1-n0)*k/4)}</text>`:'')}).join('');
+  const xs=[...new Set([0,1,2,3,4,5,6].map(k=>Math.round(k*(n-1)/6)))].map(i=>`<text x="${X(i).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--dim)">${cotStep==='Y'?r[i].date.slice(0,4):cotStep==='M'?r[i].date.slice(0,7):r[i].date.slice(2)}</text>`).join('');
+  const lc=oi[n-1]>oi[n-2]?'var(--win)':oi[n-1]<oi[n-2]?'var(--loss)':'var(--dim)';
+  const dots=n<=70?r.map((x,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Yo(x.oi).toFixed(1)}" r="2.6" fill="var(--gold)"><title>${x.date} · OI ${x.oi.toLocaleString()}${withNet?' · Net '+x.nc_net.toLocaleString():''}</title></circle>`).join(''):'';
+  const zero=withNet&&n0<0&&n1>0?`<line x1="${L}" x2="${W-Rm}" y1="${Yn(0).toFixed(1)}" y2="${Yn(0).toFixed(1)}" stroke="var(--win)" stroke-width=".7" stroke-dasharray="2 3" opacity=".6"/>`:'';
+  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${xs}${zero}<path d="${path(oi,Yo)} L${X(n-1).toFixed(1)} ${T+ih} L${X(0).toFixed(1)} ${T+ih} Z" fill="rgba(201,162,75,.12)"/>
+  <path d="${path(oi,Yo)}" fill="none" stroke="var(--gold)" stroke-width="1.8"/>
+  <path d="M${X(n-2).toFixed(1)} ${Yo(oi[n-2]).toFixed(1)} L${X(n-1).toFixed(1)} ${Yo(oi[n-1]).toFixed(1)}" stroke="${lc}" stroke-width="3.5" fill="none"/>
+  ${withNet?`<path d="${path(net,Yn)}" fill="none" stroke="var(--win)" stroke-width="1.6" stroke-dasharray="5 4"/>`:''}${dots}</svg>`}
+function convText(o){return o.doi>0?(o.dnet>0?['🟢 Bullish conviction — OI rising + net long rising','var(--win)']:['🔴 Bearish conviction — OI rising + net short rising','var(--loss)']):o.doi<0?['⚪ Position unwinding — OI falling','var(--dim)']:['• OI unchanged','var(--dim)']}
+//</cotui>
+function cotView(){
+  const mks=shownAssets().map(a=>ASSET_MK[a]).filter(m=>cotRows.some(r=>r.market===m));
+  if(!mks.includes(cotSel))cotSel=mks[0]||null;
+  $('cotChips').innerHTML=mks.map(m=>`<span class="pill${m===cotSel?' on':''}" data-m="${m}">${MK_NAME[m]}</span>`).join('')||'<div class="dim">Koi asset select nahi / COT data nahi — ⚙ Assets se asset chunein ya Import me COT history daalein.</div>';
+  $('cotChips').querySelectorAll('.pill').forEach(p=>p.onclick=()=>{cotSel=p.dataset.m;cotView()});
+  const o=cotB[cotSel];if(!o){$('cotBody').innerHTML='';return}
+  const r=series(cotSel),btn=(k,v,cur,t)=>`<button data-${k}="${v}" class="${cur===v?'on':''}">${t||v}</button>`,cv=convText(o);
+  $('cotBody').innerHTML=cardHTML(cotSel,o)+
+   `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0"><span>${['1M','3M','6M','1Y','2Y','5Y','10Y','ALL'].map(v=>btn('r',v,cotRange)).join(' ')}</span><span class="dim" style="padding:0">Step:</span><span>${btn('s','W',cotStep,'Week')} ${btn('s','M',cotStep,'Month')} ${btn('s','Y',cotStep,'Year')}</span></div>
+   <div class="sub"><div class="st">Open Interest trend — ${MK_NAME[cotSel]}</div><div class="dim" style="padding:0 0 6px">Total OI = all participants · rising OI = new money entering · falling OI = liquidation</div>${chart(r,false)}</div>
+   <div class="sub"><div class="st">OI vs Net position — conviction overlay</div><div class="mono" style="color:${cv[1]};font-size:12px;margin-bottom:4px">${cv[0]}</div><div class="dim" style="padding:0 0 6px"><b style="color:var(--gold)">━</b> Open Interest (left) · <b style="color:var(--win)">╍</b> Non-Commercial net position (right)</div>${chart(r,true)}</div>`;
+}
+$('cotBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r)cotRange=b.dataset.r;if(b.dataset.s)cotStep=b.dataset.s;cotView()};
+$('cotbk').onclick=()=>{const cols=['market','code','date','nc_long','nc_short','nc_spread','nc_net','c_long','c_short','c_net','nr_long','nr_short','oi','chg_nc_long','chg_nc_short'];
+  const rows=[...cotRows].sort((a,b)=>a.market<b.market?-1:a.market>b.market?1:a.date<b.date?-1:1);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([cols.join(',')+'\n'+rows.map(r=>cols.map(c=>r[c]??'').join(',')).join('\n')],{type:'text/csv'}));a.download='cot-backup-'+new Date().toISOString().slice(0,10)+'.csv';a.click()};
+function astRender(){
+  $('astList').innerHTML=ALL.map(a=>`<span class="pill${ui.assets.includes(a)?' on':''}" data-a="${a}">${ui.assets.includes(a)?'✓ ':''}${a}</span>`).join('')+`<span class="pill${ui.cotMain?' on':''}" data-a="__cot">${ui.cotMain?'✓ ':''}COT cards on main page</span>`;
+  $('astList').querySelectorAll('[data-a]').forEach(p=>p.onclick=()=>{const a=p.dataset.a;if(a==='__cot')ui.cotMain=!ui.cotMain;else ui.assets=ui.assets.includes(a)?ui.assets.filter(x=>x!==a):[...ui.assets,a];
+    applyView();setDoc(doc(db,'meta','fxView'),{assets:ui.assets,cotMain:ui.cotMain}).catch(er=>toast('✗ '+er.message,1))});
+}
+function applyView(){ccyOpts();meter();editor();$('cotMain').style.display=ui.cotMain?'':'none';astRender();cotRender()}
+onSnapshot(doc(db,'meta','fxView'),s=>{ui={assets:['USD','XAU'],cotMain:false,...(s.exists()?s.data():{})};applyView()});
+function markSeen(){for(const[m,o]of Object.entries(cotB))try{localStorage.setItem('cotSeen_'+m,o.L.date)}catch{};bell()}
+function bell(){let n=0;for(const a of shownAssets()){const o=cotB[ASSET_MK[a]];if(!o)continue;let s='';try{s=localStorage.getItem('cotSeen_'+ASSET_MK[a])||''}catch{}if(o.L.date>s)n++}document.querySelectorAll('.bellx').forEach(x=>x.style.display=n?'inline':'none')}
+document.querySelectorAll('.bellx').forEach(x=>x.addEventListener('click',e=>{if(x.closest('#goFx')||x.closest('.dockb'))return;e.stopPropagation();markSeen()}));
+function cotRender(){
+  cotB=cotCalc();
+  $('cot').innerHTML=ui.cotMain?shownAssets().map(a=>[ASSET_MK[a],cotB[ASSET_MK[a]]]).filter(x=>x[1]).map(([m,o])=>cardHTML(m,o)).join('')||'<div class="dim">No COT data for the selected assets yet.</div>':'';
+  bell();cotView();gauge();
 }
 onSnapshot(collection(db,'cotReports'),s=>{cotRows=[];s.forEach(d=>cotRows.push(d.data()));cotRender()});
 async function cotImport(t){
   let rows=[];t=(t||'').trim();
   if(!t){$('cotmsg').textContent='Nothing to import.';return}
   if(/^market\s*,\s*code\s*,\s*date/i.test(t))rows=parseCsv(t);else{const r=parseTrad(t);if(r)rows=[r]}
-  if(!rows.length){$('cotmsg').textContent='✗ Not recognised (only Gold 088691 and USD Index 098662 are supported).';toast('✗ COT not recognised',1);return}
+  if(!rows.length){$('cotmsg').textContent='✗ Not recognised — supported: Gold, Silver, USD Index, EUR, GBP, JPY, CHF, CAD, AUD, NZD (Legacy futures-only page, or the clean CSV).';toast('✗ COT not recognised',1);return}
   try{for(let i=0;i<rows.length;i+=400){const b=writeBatch(db);rows.slice(i,i+400).forEach(r=>b.set(doc(db,'cotReports',r.market+'_'+r.date),r));await b.commit()}
     const last=rows.reduce((a,r)=>r.date>a.date?r:a,rows[0]);$('cotmsg').textContent=`✓ ${rows.length} row(s) · ${last.market} · latest ${last.date}`;$('cotbox').value='';toast('✓ COT saved — '+last.market+' '+last.date);dk(false)}
   catch(e){toast('✗ '+e.message,1)}
@@ -415,7 +493,7 @@ $('calimp').onclick=async()=>{
 const evDT=e=>{if(!e.date)return null;const m=(e.time||'').match(/^(\d{1,2}):(\d{2})(am|pm)$/i);if(!m)return new Date(e.date+'T00:00:00');let h=+m[1];const ap=m[3].toLowerCase();if(ap==='pm'&&h!==12)h+=12;if(ap==='am'&&h===12)h=0;return new Date(e.date+'T'+String(h).padStart(2,'0')+':'+m[2]+':00')};
 function upcoming(){
   const f=events.filter(e=>{const d=evDT(e);return !e.done&&d&&d>Date.now()}).sort((a,b)=>evDT(a)-evDT(b));
-  $('up').innerHTML=f.length?f.map(e=>`<div class="cr"><span class="mono">${esc(e.date)} ${esc(e.time)} · ${esc(e.currency)}</span><span>${esc(e.event)} <button class="x" data-id="${e.id}">✕</button></span></div>`).join(''):'<div class="dim">No upcoming events.</div>';
+  $('up').innerHTML=f.length?`<table><tr><th>Date / time</th><th>CCY</th><th>Event</th><th>FF values</th><th></th></tr>`+f.map(e=>`<tr><td class="mono">${esc(e.date)} ${esc(e.time)}</td><td><b>${esc(e.currency)}</b></td><td>${esc(e.event)}</td><td class="dim" style="padding:4px 6px">${[e.val1,e.val2,e.val3].filter(Boolean).map(esc).join(' · ')}</td><td><button class="x" data-id="${e.id}">✕</button></td></tr>`).join('')+'</table>':'<div class="dim">No upcoming events.</div>';
   $('up').querySelectorAll('.x').forEach(b=>b.onclick=()=>deleteDoc(doc(db,'fxEvents',b.dataset.id)).catch(e=>toast('✗ '+e.message,1)));
 }
 onSnapshot(collection(db,'fxEvents'),s=>{events=[];s.forEach(d=>{const x={id:d.id,...d.data()};if(evKey(x.event))events.push(x)}); // only your 14 indicators; everything else is ignored everywhere (list, popup, notification)
