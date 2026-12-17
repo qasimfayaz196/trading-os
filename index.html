@@ -30,7 +30,7 @@ button:hover,.pill:hover{border-color:var(--gold)}button.on{border-color:var(--g
 @media(max-width:1000px){.g3{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
 input,select,textarea{background:var(--p2);border:1px solid var(--line);color:var(--text);padding:6px 8px;font-size:12px;outline:none}
 input:focus,textarea:focus{border-color:var(--gold)}textarea{width:100%;min-height:80px}
-.ir{display:grid;grid-template-columns:1fr 66px 66px 30px;gap:5px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
+.ir{display:grid;grid-template-columns:1fr 54px 54px 54px 28px;gap:5px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
 .ir input{width:100%;padding:4px 6px}.chip{text-align:center;font-size:12px;font-weight:600}
 .tone{display:flex;gap:4px;align-items:center;justify-content:space-between;padding-top:8px;font-size:12px;color:var(--dim)}
 .bias{padding:6px 10px;border-radius:4px;text-align:center;font-weight:700;font-family:'IBM Plex Mono',monospace;font-size:13px;display:inline-block}
@@ -120,7 +120,7 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
       <div id="cotmsg" class="dim"></div>
     </div>
     <div class="sub">
-      <div class="st">Economic Calendar — ForexFactory (only your 14 indicators are kept)</div>
+      <div class="st">Economic Calendar — ForexFactory (only the 14 exact series are kept: ISM PMIs, CB Confidence, CPI y/y, NFP, Claims, ADP monthly …)</div>
       <textarea id="calbox" placeholder="Ctrl+A on ForexFactory calendar, paste here"></textarea>
       <button id="calparse" style="width:100%;margin-top:6px">Parse &amp; Preview</button>
       <div id="calprev" style="overflow-x:auto;margin-top:8px"></div>
@@ -140,7 +140,7 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
   </div>
 </div>
 
-<div id="tip" style="position:fixed;display:none;z-index:130;pointer-events:none;background:var(--panel);border:1px solid var(--gold);border-radius:8px;padding:8px 11px;font:12px 'IBM Plex Mono',monospace;line-height:1.7;box-shadow:0 8px 24px rgba(0,0,0,.4)"></div>
+<div id="tip" style="position:fixed;display:none;z-index:130;pointer-events:none;background:var(--panel);border:1px solid var(--gold);border-radius:8px;padding:8px 11px;font:12px 'IBM Plex Mono',monospace;line-height:1.7;box-shadow:0 8px 24px rgba(0,0,0,.4);width:max-content;white-space:nowrap"></div>
 <div id="rm"><div id="rmp"></div><button id="rmb" title="Data pending">📅<i>0</i></button></div>
 
 <script type="text/plain" id="jp-tab">
@@ -254,16 +254,26 @@ const LBL={Yield:'Yield 10Y',Yield2:'Yield 2Y'};
 const G={econ:{t:'A — Economic Health',i:[['gdp','GDP'],['mpmi','Manufacturing PMI'],['spmi','Services PMI'],['retail','Retail Sales'],['confidence','Consumer Confidence']]},
 job:{t:'B — Job Market',i:[['nfp','Non-Farm Payroll'],['unemployment','Unemployment Rate',1],['claims','Jobless Claims',1],['adp','ADP Employment'],['jolts','JOLTS Openings']]},
 inflation:{t:'C — Inflation & Central Bank',i:[['cpi','CPI'],['ppi','PPI'],['pce','PCE'],['rate','Interest Rate']]}};
-const BANDS=[[4,1e9,'Strong Bullish','sbull'],[2,3,'Bullish','bull'],[-1,1,'Neutral / No Trade','neut'],[-3,-2,'Bearish','bear'],[-1e9,-4,'Strong Bearish','sbear']];
+const BANDS=[[8,1e9,'Strong Bullish','sbull'],[4,7,'Bullish','bull'],[-3,3,'Neutral / No Trade','neut'],[-7,-4,'Bearish','bear'],[-1e9,-8,'Strong Bearish','sbear']];
 const band=s=>BANDS.find(b=>s>=b[0]&&s<=b[1])||BANDS[2];
-const isc=(p,a,inv)=>{p=parseFloat(p);a=parseFloat(a);if(isNaN(p)||isNaN(a))return 0;const s=a>p?1:a<p?-1:0;return inv?-s:s};
-const sec=(k,d)=>G[k].i.reduce((t,[key,,inv])=>t+isc(d?.[key]?.prev,d?.[key]?.actual,inv),0);
-const tone=t=>t==='hawkish'?1:t==='dovish'?-1:0;
-const riskS=(c,e)=>{const s=e==='risk-off'?1:e==='risk-on'?-1:0;return HAVEN.includes(c)?s:RISKC.includes(c)?-s:0};
-const yS=y=>y==='Rising'?-1:y==='Falling'?1:0; // rising yields = bearish for metals
+/* Scoring mirrors the reference terminal: each indicator = ACTUAL vs FORECAST, scored -2..+2.
+   |surprise| <= n -> 0 ; >= big -> +/-2 ; otherwise +/-1. Previous is only a fallback when no forecast exists.
+   The thresholds are my fit to the terminal's screenshots (they are not published). Units: raw numbers (189K = 189000). */
+const TH={gdp:[0,.5],mpmi:[0,2],spmi:[0,2],retail:[0,.5],confidence:[0,5],cpi:[0,.3],ppi:[0,.5],pce:[0,.3],rate:[0,.25],unemployment:[0,.3],nfp:[0,1e5],claims:[3e3,2e4],adp:[0,5e4],jolts:[5e4,5e5]};
+const iscore=(key,inv,v)=>{const a=pv(v.actual);if(isNaN(a))return 0;let b=pv(v.fcst);if(isNaN(b))b=pv(v.prev);if(isNaN(b))return 0;
+  const d=(a-b)*(inv?-1:1),m=Math.abs(d),[n,big]=TH[key]||[0,1/0];return m<=n+1e-9?0:(m>=big-1e-9?2:1)*(d>0?1:-1)};
+function rateScore(c,v){const a=pv(v.actual);if(isNaN(a))return 0;if(!isNaN(pv(v.fcst)))return iscore('rate',false,v);
+  const peers=CCY.filter(x=>x!==c).map(x=>pv(fx[x]?.inflation?.rate?.actual)).filter(Number.isFinite); // no forecast: policy-rate level vs the other currencies
+  if(peers.length>=3){const d=a-peers.reduce((s,x)=>s+x,0)/peers.length;return d>=1?2:d>=.25?1:d<=-1?-2:d<=-.25?-1:0}
+  return iscore('rate',false,v)}
+const itemScore=(key,inv,v,c)=>key==='rate'?rateScore(c,v):iscore(key,inv,v);
+const sec=(k,d,c)=>G[k].i.reduce((t,[key,,inv])=>t+itemScore(key,inv,d?.[key]||{},c),0);
+const tone=t=>t==='hawkish'?2:t==='dovish'?-2:0;
+const riskS=(c,e)=>{const s=e==='risk-off'?2:e==='risk-on'?-2:0;return HAVEN.includes(c)?s:RISKC.includes(c)?-s:0};
+const yS=y=>y==='Rising'?-2:y==='Falling'?2:0; // rising yields = bearish for metals
 let fx={riskEnvironment:'neutral',yieldTrend:'Flat',yield2Trend:'Flat'},cotB={},cur='USD',tn='neutral',ui={assets:['USD','XAU'],cotMain:false};
-const cb=c=>{const d=fx[c]||{};return{Econ:sec('econ',d.econ),Jobs:sec('job',d.job),Inflation:sec('inflation',d.inflation)+tone(d.inflation?.tone),Yield:0,Yield2:0,Risk:riskS(c,fx.riskEnvironment)}};
-const mb=()=>{const u=fx.USD||{},e=fx.riskEnvironment;return{Econ:-sec('econ',u.econ),Jobs:-sec('job',u.job),Inflation:-(sec('inflation',u.inflation)+tone(u.inflation?.tone)),Yield:yS(fx.yieldTrend),Yield2:yS(fx.yield2Trend),Risk:e==='risk-off'?1:e==='risk-on'?-1:0}};
+const cb=c=>{const d=fx[c]||{};return{Econ:sec('econ',d.econ,c),Jobs:sec('job',d.job,c),Inflation:sec('inflation',d.inflation,c)+tone(d.inflation?.tone),Yield:0,Yield2:0,Risk:riskS(c,fx.riskEnvironment)}};
+const mb=()=>{const u=fx.USD||{},e=fx.riskEnvironment;return{Econ:-sec('econ',u.econ,'USD'),Jobs:-sec('job',u.job,'USD'),Inflation:-(sec('inflation',u.inflation,'USD')+tone(u.inflation?.tone)),Yield:yS(fx.yieldTrend),Yield2:yS(fx.yield2Trend),Risk:e==='risk-off'?2:e==='risk-on'?-2:0}};
 const F=c=>MET.includes(c)?mb():cb(c),sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 
 /* ---------- editor ---------- */
@@ -272,18 +282,18 @@ ccyOpts();
 $('ccy').onchange=e=>{cur=e.target.value;editor()};
 function editor(){
   const d=fx[cur]||{};tn=d.inflation?.tone||'neutral';
-  $('ed').innerHTML=Object.entries(G).map(([k,g])=>`<div class="sub"><div class="st">${g.t}<span id="h-${k}"></span></div><div class="ir"><span>INDICATOR</span><span>PREV</span><span>ACTUAL</span><span>±</span></div>`+
-   g.i.map(([key,l])=>{const v=d[k]?.[key]||{};return `<div class="ir"><span>${l}</span><input data-g="${k}" data-k="${key}" data-f="prev" value="${esc(v.prev)}"><input data-g="${k}" data-k="${key}" data-f="actual" value="${esc(v.actual)}"><b class="chip" id="c-${k}-${key}"></b></div>`}).join('')+
-   (k==='inflation'?`<div class="tone">CB Tone <span>${['hawkish','neutral','dovish'].map(t=>`<button data-tone="${t}">${t}</button>`).join(' ')}</span></div>`:'')+`</div>`).join('');
-  $('ed').querySelectorAll('input').forEach(i=>i.oninput=upd);
+  $('ed').innerHTML=Object.entries(G).map(([k,g])=>`<div class="sub"><div class="st">${g.t}<span id="h-${k}"></span></div><div class="ir"><span>INDICATOR</span><span>PREV</span><span>FCST</span><span>ACTUAL</span><span>±</span></div>`+
+   g.i.map(([key,l])=>{const v=d[k]?.[key]||{};return `<div class="ir"><span>${l}${UNIT[key]?` <small style="color:var(--gold);font-size:10px">(${UNIT[key]})</small>`:''}${cur==='USD'&&MANUAL_USD.has(key)?' <small style="color:var(--loss);font-size:10px">y/y*</small>':''}</span><input data-g="${k}" data-k="${key}" data-f="prev" value="${esc(v.prev)}"><input data-g="${k}" data-k="${key}" data-f="fcst" value="${esc(v.fcst)}"><input data-g="${k}" data-k="${key}" data-f="actual" value="${esc(v.actual)}"><b class="chip" id="c-${k}-${key}"></b></div>`}).join('')+
+   (k==='inflation'&&cur==='USD'?`<div class="dim" style="padding:6px 0 0">* PPI / PCE: ForexFactory only has m/m (headline PPI, core PCE). The reference terminal scores the y/y figures, so type y/y Forecast + Actual yourself — the FF event is just the reminder.</div>`:'')+(k==='inflation'?`<div class="tone">CB Tone <span>${['hawkish','neutral','dovish'].map(t=>`<button data-tone="${t}">${t}</button>`).join(' ')}</span></div>`:'')+`</div>`).join('');
+  $('ed').querySelectorAll('input').forEach(i=>{i.oninput=upd;i.onchange=()=>{i.value=withUnit(i.dataset.k,i.value);upd()}});
   $('ed').querySelectorAll('[data-tone]').forEach(b=>b.onclick=()=>{tn=b.dataset.tone;upd()});
   upd();
 }
 function readDraft(){const o={econ:{},job:{},inflation:{}};$('ed').querySelectorAll('input').forEach(i=>{(o[i.dataset.g][i.dataset.k]??={})[i.dataset.f]=i.value});o.inflation.tone=tn;return o}
 function upd(){
   const d=readDraft();let t=0;
-  for(const k in G){let s=sec(k,d[k]);if(k==='inflation')s+=tone(tn);
-    G[k].i.forEach(([key,,inv])=>{const v=d[k][key]||{},x=isc(v.prev,v.actual,inv),c=$(`c-${k}-${key}`);c.textContent=sn(x);c.className='chip '+cls(x)});
+  for(const k in G){let s=sec(k,d[k],cur);if(k==='inflation')s+=tone(tn);
+    G[k].i.forEach(([key,,inv])=>{const v=d[k][key]||{},x=itemScore(key,inv,v,cur),c=$(`c-${k}-${key}`);c.textContent=sn(x);c.className='chip '+cls(x)});
     $('h-'+k).textContent=sn(s);$('h-'+k).className=cls(s);t+=s}
   t+=riskS(cur,fx.riskEnvironment);$('tot').textContent=sn(t);$('tot').className='mono '+cls(t);
   const b=band(t);$('tbias').textContent=b[2];$('tbias').className='bias '+b[3];
@@ -313,17 +323,17 @@ function gauge(){
   const mu=(MET.includes(b)&&q==='USD')||(MET.includes(q)&&b==='USD'),Z={Econ:0,Jobs:0,Inflation:0,Yield:0,Yield2:0,Risk:0};
   const Fb=mu&&b==='USD'?Z:F(b),Fq=mu&&q==='USD'?Z:F(q),bT=sum(Fb),qT=sum(Fq),gap=bT-qT,bd=band(gap); // metal score already contains USD, so USD leg is zeroed (no double count)
   let bu=0,be=0;Object.keys(Z).forEach(k=>{const d=Fb[k]-Fq[k];if(d>0)bu++;else if(d<0)be++});
-  const opp=gap>=0?be:bu,conv=Math.abs(gap)>=4&&opp<=1?'HIGH':Math.abs(gap)>=2?'MODERATE':'LOW';
+  const opp=gap>=0?be:bu,conv=Math.abs(gap)>=8&&opp<=1?'HIGH':Math.abs(gap)>=4?'MODERATE':'LOW';
   const dir=c=>{const o=cotB[ASSET_MK[c]];return o?(o.bias==='Long'?1:o.bias==='Short'?-1:0):0};
   const sup=(mu&&b==='USD'?0:dir(b))-(mu&&q==='USD'?0:dir(q));
-  const cot=(gap>=2&&sup>0)||(gap<=-2&&sup<0)?'✓ COT confirm':(gap>=2&&sup<0)||(gap<=-2&&sup>0)?'⚠ COT ulta hai':'COT: confirmation nahi';
-  const f=(Math.max(-10,Math.min(10,gap))+10)/20,[nx,ny]=pt(f,64),tot=(bu+be)||1;
+  const cot=(gap>=4&&sup>0)||(gap<=-4&&sup<0)?'✓ COT confirm':(gap>=4&&sup<0)||(gap<=-4&&sup>0)?'⚠ COT ulta hai':'COT: confirmation nahi';
+  const f=(Math.max(-20,Math.min(20,gap))+20)/40,[nx,ny]=pt(f,64),tot=(bu+be)||1;
   const rows=Object.keys(Z).map(k=>({k,d:Fb[k]-Fq[k],b:Fb[k],q:Fq[k]})).filter(r=>r.d).sort((a,c)=>Math.abs(c.d)-Math.abs(a.d)).slice(0,6);
   el.innerHTML=`<div style="display:grid;grid-template-columns:270px 1fr;gap:22px;align-items:center">
   <svg viewBox="0 0 200 125" style="width:100%;max-width:270px">${arc(0,.3,'#e74c3c')+arc(.3,.4,'#D2694A')+arc(.4,.6,'#9B9DA6')+arc(.6,.7,'#4FAE8E')+arc(.7,1,'#2ecc71')}
   <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--text)" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="5" fill="var(--text)"/>
   <text x="100" y="121" text-anchor="middle" font-size="22" font-weight="700" font-family="IBM Plex Mono,monospace" fill="var(--text)">${sn(gap)}</text>
-  <text x="12" y="116" font-size="8" fill="var(--dim)">-10</text><text x="172" y="116" font-size="8" fill="var(--dim)">+10</text></svg>
+  <text x="12" y="116" font-size="8" fill="var(--dim)">-20</text><text x="172" y="116" font-size="8" fill="var(--dim)">+20</text></svg>
   <div><div class="mono" style="font-size:26px;font-weight:700">${b}/${q}</div><div class="bias ${bd[3]}" style="margin:8px 0">${bd[2]}</div>
   <div class="mono dim">CONVICTION: <b style="color:var(--text)">${conv}</b> · ${b} ${sn(bT)} vs ${q} ${sn(qT)}${mu?' (USD already inside metal score)':''} · ${cot}</div>
   <div style="display:flex;height:10px;margin:6px 0 4px"><div style="width:${bu/tot*100}%;background:var(--win)"></div><div style="width:${be/tot*100}%;background:var(--loss)"></div></div>
@@ -332,10 +342,12 @@ function gauge(){
 }
 
 //<pure>
-const MK={'088691':'GOLD','084691':'SILVER','098662':'USD_INDEX','099741':'EUR','096742':'GBP','097741':'JPY','092741':'CHF','090741':'CAD','232741':'AUD','112741':'NZD'};
-const MT=[[/GOLD\s*-\s*COMMODITY/i,'GOLD'],[/SILVER\s*-\s*COMMODITY/i,'SILVER'],[/(U\.?S\.? DOLLAR|USD) INDEX/i,'USD_INDEX'],[/EURO FX/i,'EUR'],[/BRITISH POUND|POUND STERLING/i,'GBP'],[/JAPANESE YEN/i,'JPY'],[/SWISS FRANC/i,'CHF'],[/CANADIAN DOLLAR/i,'CAD'],[/AUSTRALIAN DOLLAR/i,'AUD'],[/(NEW ZEALAND|NZ) DOLLAR/i,'NZD']];
+const MK={'088691':'GOLD','084691':'SILVER','098662':'USD_INDEX','099741':'EUR','096742':'GBP','097741':'JPY','092741':'CHF','090741':'CAD','232741':'AUD','112741':'NZD','067651':'WTI_CRUDE','13874A':'SP500_EMINI','209742':'NASDAQ_EMINI','1170E1':'VIX','133741':'BITCOIN','042601':'UST_2Y','043602':'UST_10Y'};
+const MT=[[/GOLD\s*-\s*COMMODITY/i,'GOLD'],[/SILVER\s*-\s*COMMODITY/i,'SILVER'],[/(U\.?S\.? DOLLAR|USD) INDEX/i,'USD_INDEX'],[/EURO FX(?!\/)/i,'EUR'],[/BRITISH POUND|POUND STERLING/i,'GBP'],[/JAPANESE YEN(?! XRATE)/i,'JPY'],[/SWISS FRANC/i,'CHF'],[/CANADIAN DOLLAR/i,'CAD'],[/AUSTRALIAN DOLLAR/i,'AUD'],[/(NEW ZEALAND|NZ) DOLLAR/i,'NZD'],
+  [/WTI-PHYSICAL|CRUDE OIL, LIGHT.{0,3}SWEET.{0,3}\s*-\s*NEW YORK/i,'WTI_CRUDE'],[/(?<!MICRO )E-MINI S&P 500 - CHICAGO/i,'SP500_EMINI'],[/NASDAQ MINI - CHICAGO|NASDAQ-100 \(?MINI/i,'NASDAQ_EMINI'],[/VIX FUTURES/i,'VIX'],[/(?<!MICRO |NANO )BITCOIN - CHICAGO/i,'BITCOIN'],
+  [/(?<!ULTRA )UST 2Y NOTE|2-YEAR U\.?S\.? TREASURY NOTES/i,'UST_2Y'],[/(?<!ULTRA )UST 10Y NOTE|(?<!ULTRA )10-YEAR U\.?S\.? TREASURY NOTES/i,'UST_10Y']];
 function parseTrad(t){
-  const date=(t.match(/as of:?\s*(\d{4}-\d{2}-\d{2})/i)||[])[1],code=(t.match(/Code-(\d+)/)||[])[1];
+  const date=(t.match(/as of:?\s*(\d{4}-\d{2}-\d{2})/i)||[])[1],code=(t.match(/Code-([0-9A-Za-z]+)/)||[])[1];
   const mk=MK[code]||(MT.find(x=>x[0].test(t))||[])[1];
   if(!mk||!date)return null;
   const num=s=>+s.replace(/[,+]/g,''),n=s=>(s.match(/[+-]?\d[\d,]*/g)||[]).map(num);let r=null;
@@ -362,8 +374,6 @@ function parseCsv(t){
     const r={market:o.market,code:o.code,date:o.date};
     ['nc_long','nc_short','nc_spread','nc_net','c_long','c_short','c_net','nr_long','nr_short','oi','chg_nc_long','chg_nc_short'].forEach(k=>r[k]=+o[k]||0);return r});
 }
-const KEEP=[/gdp/i,/manufacturing pmi/i,/services pmi/i,/retail sales/i,/consumer (confidence|sentiment)/i,/\bcpi\b|consumer price/i,/\bppi\b|producer price/i,/\bpce\b/i,
-  /(funds|bank|cash|official|policy|overnight) rate|rate (decision|statement)/i,/non-farm|employment change|nfp/i,/unemployment (rate|claims)|jobless claims|claimant count/i,/adp/i,/jolts/i];
 function parseCal(text){
   const lines=text.split('\n').map(l=>l.trim()).filter(Boolean),TR=new Set(['USD','EUR','GBP','JPY','CHF','AUD','CAD','NZD']);
   const MO={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11},DAYS=new Set(['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
@@ -375,28 +385,46 @@ function parseCal(text){
     if(dm&&MO[dm[1]]!==undefined){const mo=MO[dm[1]];let y=now.getFullYear();if(mo<now.getMonth()-2)y++;date=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(+dm[2]).padStart(2,'0');time='All Day';i++;continue}
     if(TIMES.test(l)||SP.has(l)){time=l;i++;continue}
     if(TR.has(l)){i++;const name=lines[i]||'';i++;const v=[];
-      while(i<lines.length&&v.length<3&&!TR.has(lines[i])&&!DAYS.has(lines[i])&&!/^[A-Z][a-z]{2}\s+\d/.test(lines[i])&&!SP.has(lines[i])&&!TIMES.test(lines[i])){v.push(lines[i]);i++}
+      while(i<lines.length&&v.length<3&&!TR.has(lines[i])&&!DAYS.has(lines[i])&&!/^[A-Z][a-z]{2}\s+\d/.test(lines[i])&&!SP.has(lines[i])&&!TIMES.test(lines[i])){v.push(...lines[i].split(/\s{2,}|\t/).filter(Boolean));i++} // FF puts several values on one line
       if(date&&name)ev.push({date,time,currency:l,event:name,val1:v[0]||'',val2:v[1]||'',val3:v[2]||''});continue}
     i++}
-  return ev.filter(e=>KEEP.some(r=>r.test(e.event)));
+  return ev.filter(e=>evKey(e.event,e.currency));
 }
-const EVMAP=[[/gdp/i,'econ','gdp'],[/manufacturing pmi/i,'econ','mpmi'],[/services pmi/i,'econ','spmi'],[/retail sales/i,'econ','retail'],[/consumer (confidence|sentiment)/i,'econ','confidence'],
-  [/adp/i,'job','adp'],[/jolts/i,'job','jolts'],[/non-farm|employment change|nfp/i,'job','nfp'],[/unemployment rate/i,'job','unemployment'],[/unemployment claims|jobless claims|claimant count/i,'job','claims'],
-  [/\bcpi\b|consumer price/i,'inflation','cpi'],[/\bppi\b|producer price/i,'inflation','ppi'],[/\bpce\b/i,'inflation','pce'],[/(funds|bank|cash|official|policy|overnight) rate|rate (decision|statement)/i,'inflation','rate']];
-const evKey=n=>{const m=EVMAP.find(x=>x[0].test(n));return m?[m[1],m[2]]:null};
+/* USD: exactly one ForexFactory series per indicator (mirrors the reference terminal: ISM PMIs, Conference Board confidence, CPI y/y ...). Anything else is ignored. */
+const EVMAP_USD=[[/^Advance GDP q\/q$/i,'econ','gdp'],[/^ISM Manufacturing PMI$/i,'econ','mpmi'],[/^ISM Services PMI$/i,'econ','spmi'],[/^Retail Sales m\/m$/i,'econ','retail'],[/^CB Consumer Confidence$/i,'econ','confidence'],
+  [/^CPI y\/y$/i,'inflation','cpi'],[/^PPI m\/m$/i,'inflation','ppi'],[/^Core PCE Price Index m\/m$/i,'inflation','pce'],[/^Federal Funds Rate$/i,'inflation','rate'],
+  [/^Non-Farm Employment Change$/i,'job','nfp'],[/^Unemployment Rate$/i,'job','unemployment'],[/^Unemployment Claims$/i,'job','claims'],[/^ADP Non-Farm Employment Change$/i,'job','adp'],[/^JOLTS Job Openings$/i,'job','jolts']];
+/* Other currencies: anchored names, so country-prefixed events (German ..., French ...) and Final/weekly duplicates never match. */
+const EVMAP_G=[[/^((Prelim|Flash|Advance) )*GDP q\/q$/i,'econ','gdp'],[/^(Flash )?Manufacturing PMI$/i,'econ','mpmi'],[/^(Flash )?Services PMI$/i,'econ','spmi'],[/^Retail Sales m\/m$/i,'econ','retail'],
+  [/^(GfK |Westpac |CB )?Consumer (Confidence|Sentiment)( Index)?$/i,'econ','confidence'],
+  [/^(CPI|CPI Flash Estimate|Monthly CPI) y\/y$/i,'inflation','cpi'],[/^PPI (m\/m|y\/y)$/i,'inflation','ppi'],
+  [/^(Main Refinancing Rate|Official Bank Rate|Cash Rate|Overnight Rate|BOJ Policy Rate|SNB Policy Rate|Official Cash Rate)$/i,'inflation','rate'],
+  [/^(Non-Farm )?Employment Change$/i,'job','nfp'],[/^Unemployment Rate$/i,'job','unemployment'],[/^Claimant Count Change$/i,'job','claims']];
+const evKey=(n,c)=>{const t=String(n||'').trim(),m=(c==='USD'?EVMAP_USD:EVMAP_G).find(x=>x[0].test(t));return m?[m[1],m[2]]:null};
+/* Units are added automatically: type 3.4 -> 3.4%, 189 -> 189K, 7.74 -> 7.74M. Raw counts are scaled (189000 -> 189K). */
+const UNIT={gdp:'%',retail:'%',cpi:'%',ppi:'%',pce:'%',rate:'%',unemployment:'%',nfp:'K',claims:'K',adp:'K',jolts:'M'};
+function withUnit(k,v){
+  const u=UNIT[k];let s=String(v??'').trim().replace(/,/g,'').replace(/\u2212/g,'-');
+  if(!u||!/^[+-]?\d*\.?\d+$/.test(s))return String(v??'').trim();
+  let n=parseFloat(s);if(u==='K'&&Math.abs(n)>=5000)n/=1000;if(u==='M'&&Math.abs(n)>=100000)n/=1e6;
+  return String(+n.toFixed(3))+u}
+const pv=x=>{const s=String(x??'').replace(/,/g,'').replace(/\u2212/g,'-').trim(),m=s.match(/^([+-]?\d*\.?\d+)\s*([KMBT])?\s*%?$/i);
+  return m?parseFloat(m[1])*({K:1e3,M:1e6,B:1e9,T:1e12}[(m[2]||'').toUpperCase()]||1):parseFloat(s)};
 //</pure>
 
 /* ---------- COT ---------- */
-const ASSET_MK={USD:'USD_INDEX',XAU:'GOLD',XAG:'SILVER',EUR:'EUR',GBP:'GBP',JPY:'JPY',CHF:'CHF',CAD:'CAD',AUD:'AUD',NZD:'NZD'};
-const MK_NAME={GOLD:'GOLD (COMEX)',SILVER:'SILVER (COMEX)',USD_INDEX:'USD INDEX (DXY)',EUR:'EURO FX',GBP:'BRITISH POUND',JPY:'JAPANESE YEN',CHF:'SWISS FRANC',CAD:'CANADIAN DOLLAR',AUD:'AUSTRALIAN DOLLAR',NZD:'NZ DOLLAR'};
+const ASSET_MK={USD:'USD_INDEX',XAU:'GOLD',XAG:'SILVER',EUR:'EUR',GBP:'GBP',JPY:'JPY',CHF:'CHF',CAD:'CAD',AUD:'AUD',NZD:'NZD',WTI:'WTI_CRUDE',SPX:'SP500_EMINI',NDX:'NASDAQ_EMINI',VIX:'VIX',BTC:'BITCOIN',US2Y:'UST_2Y',US10Y:'UST_10Y'};
+const MK_NAME={GOLD:'GOLD (COMEX)',SILVER:'SILVER (COMEX)',USD_INDEX:'USD INDEX (DXY)',EUR:'EURO FX',GBP:'BRITISH POUND',JPY:'JAPANESE YEN',CHF:'SWISS FRANC',CAD:'CANADIAN DOLLAR',AUD:'AUSTRALIAN DOLLAR',NZD:'NZ DOLLAR',WTI_CRUDE:'WTI CRUDE OIL',SP500_EMINI:'S&P 500 (E-MINI)',NASDAQ_EMINI:'NASDAQ (E-MINI)',VIX:'VIX FUTURES',BITCOIN:'BITCOIN (CME)',UST_2Y:'US 2Y NOTE',UST_10Y:'US 10Y NOTE'};
+const MK_NOTE={UST_2Y:'Note futures: Long = price up = yield DOWN',UST_10Y:'Note futures: Long = price up = yield DOWN',VIX:'VIX futures: Long = volatility up (risk-off)'};
 const shownAssets=()=>ALL.filter(a=>ui.assets.includes(a));
+const COT_ONLY=['WTI','SPX','NDX','VIX','BTC','US2Y','US10Y'],cotAssets=()=>[...ALL,...COT_ONLY].filter(a=>ui.assets.includes(a));
 let cotRows=[],cotSel=null,cotRange='1Y',cotStep='W';
 function cotCalc(){const out={};
   for(const m of Object.values(MK)){
     const r=cotRows.filter(x=>x.market===m).sort((a,b)=>a.date<b.date?-1:1);if(!r.length)continue;
     const L=r[r.length-1],P=r[r.length-2],nets=r.map(x=>x.nc_net),mn=Math.min(...nets),mx=Math.max(...nets);
     const pct=mx>mn?Math.round((L.nc_net-mn)/(mx-mn)*100):50,enough=r.length>=52;
-    out[m]={L,dnet:P?L.nc_net-P.nc_net:(L.chg_nc_long||0)-(L.chg_nc_short||0),doi:P?L.oi-P.oi:0,
+    out[m]={L,dnet:P?L.nc_net-P.nc_net:(L.chg_nc_long||0)-(L.chg_nc_short||0),doi:P?L.oi-P.oi:0,dpct:P&&P.oi?(L.oi-P.oi)/P.oi*100:0,
       pct,bias:pct>=60?'Long':pct<=40?'Short':'Neutral',crowded:enough&&(pct>=90||pct<=10),n:r.length,enough,age:Math.floor((Date.now()-new Date(L.date))/864e5)}}
   return out}
 //<cotui>
@@ -409,7 +437,8 @@ function cardHTML(m,o){const L=o.L,pl=x=>`<span class="pl ${x>0?'up':x<0?'dn':'z
   <div><small>Non-Comm Short</small><span class="bg">${L.nc_short.toLocaleString()}</span>${pl(L.chg_nc_short)}</div>
   <div><small>Net</small><span class="bg">${L.nc_net.toLocaleString()}</span>${pl(o.dnet)}</div></div>
   <div class="cr"><span>Position in range (${o.n} wks)</span><b>${o.pct}%</b></div>
-  <div class="cr"><span>Open Interest vs last week</span><b style="color:${cc(o.doi)}">${o.doi>0?'▲ increased':o.doi<0?'▼ decreased':'• unchanged'}</b></div>
+  <div class="cr"><span>Open Interest vs last week</span><b style="color:${cc(o.doi)}">${o.doi>0?'▲ increased':o.doi<0?'▼ decreased':'• unchanged'} <span class="pl ${o.doi>0?'up':o.doi<0?'dn':'z'}">${o.dpct>0?'+':''}${o.dpct.toFixed(2)}%</span></b></div>
+  ${MK_NOTE[m]?`<div class="dim">${MK_NOTE[m]}</div>`:''}
   <div class="dim">${o.enough?(o.crowded?'⚡ Crowded — extreme positioning':'Not crowded'):'Crowded check needs 52+ weeks of history'} · green = added, red = cut</div></div>`}
 function series(m){
   let r=cotRows.filter(x=>x.market===m).sort((a,b)=>a.date<b.date?-1:1);if(!r.length)return[];
@@ -435,11 +464,12 @@ function chart(r,withNet){
   <path d="M${X(n-2).toFixed(1)} ${Yo(oi[n-2]).toFixed(1)} L${X(n-1).toFixed(1)} ${Yo(oi[n-1]).toFixed(1)}" stroke="${lc}" stroke-width="3.5" fill="none"/>
   ${withNet?`<path d="${path(net,Yn)}" fill="none" stroke="var(--win)" stroke-width="1.6" stroke-dasharray="5 4"/>`:''}${dots}
   <line class="xh" y1="${T}" y2="${T+ih}" stroke="var(--dim)" stroke-width="1" stroke-dasharray="3 3" style="display:none"/><circle class="xo" r="5" fill="var(--gold)" stroke="var(--bg)" stroke-width="2" style="display:none"/>${withNet?'<circle class="xn" r="5" fill="var(--win)" stroke="var(--bg)" stroke-width="2" style="display:none"/>':''}</svg>`}
+function tipPos(cx,cy,b,tw,th,vw,vh){let l=cx>b.left+b.width/2?cx-tw-16:cx+16;l=Math.max(8,Math.min(l,vw-tw-8));return[l,Math.max(8,Math.min(cy+16,vh-th-8))]}
 function convText(o){return o.doi>0?(o.dnet>0?['🟢 Bullish conviction — OI rising + net long rising','var(--win)']:['🔴 Bearish conviction — OI rising + net short rising','var(--loss)']):o.doi<0?['⚪ Position unwinding — OI falling','var(--dim)']:['• OI unchanged','var(--dim)']}
 //</cotui>
 function cotView(){
   chartMeta.length=0;
-  const mks=shownAssets().map(a=>ASSET_MK[a]).filter(m=>cotRows.some(r=>r.market===m));
+  const mks=cotAssets().map(a=>ASSET_MK[a]).filter(m=>cotRows.some(r=>r.market===m));
   if(!mks.includes(cotSel))cotSel=mks[0]||null;
   $('cotChips').innerHTML=mks.map(m=>`<span class="pill${m===cotSel?' on':''}" data-m="${m}">${MK_NAME[m]}</span>`).join('')||'<div class="dim">Koi asset select nahi / COT data nahi — ⚙ Assets se asset chunein ya Import me COT history daalein.</div>';
   $('cotChips').querySelectorAll('.pill').forEach(p=>p.onclick=()=>{cotSel=p.dataset.m;cotView()});
@@ -459,27 +489,31 @@ $('cotBody').addEventListener('mousemove',e=>{
   const xo=s.querySelector('.xo');xo.setAttribute('cx',X);xo.setAttribute('cy',m.Yo(p.oi));xo.style.display='';
   if(m.withNet){const xn=s.querySelector('.xn');xn.setAttribute('cx',X);xn.setAttribute('cy',m.Yn(p.nc_net));xn.style.display=''}
   const d=(a,c)=>c===undefined?'':`<span style="color:${cc(a-c)}">${a-c>0?'▲':a-c<0?'▼':'•'} ${sg(a-c)}</span>`;
-  tip.innerHTML=`<b>${p.date}</b><br>Open Interest: <b>${p.oi.toLocaleString()}</b> ${d(p.oi,q&&q.oi)}`+(m.withNet?`<br>Net position: <b>${p.nc_net.toLocaleString()}</b> ${d(p.nc_net,q&&q.nc_net)}<br>Long ${p.nc_long.toLocaleString()} · Short ${p.nc_short.toLocaleString()}`:'');
-  tip.style.display='block';const tw=tip.offsetWidth,th=tip.offsetHeight;
-  tip.style.left=Math.min(e.clientX+16,innerWidth-tw-8)+'px';tip.style.top=Math.max(8,Math.min(e.clientY+16,innerHeight-th-8))+'px';
+  tip.innerHTML=`<b>${p.date}</b><br>Open Interest: <b>${p.oi.toLocaleString()}</b> ${d(p.oi,q&&q.oi)}${q&&q.oi?` <span style="color:${cc(p.oi-q.oi)}">(${p.oi>q.oi?'+':''}${((p.oi-q.oi)/q.oi*100).toFixed(2)}%)</span>`:''}`+(m.withNet?`<br>Net position: <b>${p.nc_net.toLocaleString()}</b> ${d(p.nc_net,q&&q.nc_net)}<br>Long ${p.nc_long.toLocaleString()} · Short ${p.nc_short.toLocaleString()}`:'');
+  tip.style.display='block';tip.style.left='0px';tip.style.top='0px';
+  const[tl,tt2]=tipPos(e.clientX,e.clientY,b,tip.offsetWidth,tip.offsetHeight,document.documentElement.clientWidth,document.documentElement.clientHeight);
+  tip.style.left=tl+'px';tip.style.top=tt2+'px';
 });
 $('cotBody').addEventListener('mouseleave',hideTip);
 $('cotbk').onclick=()=>{const cols=['market','code','date','nc_long','nc_short','nc_spread','nc_net','c_long','c_short','c_net','nr_long','nr_short','oi','chg_nc_long','chg_nc_short'];
   const rows=[...cotRows].sort((a,b)=>a.market<b.market?-1:a.market>b.market?1:a.date<b.date?-1:1);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([cols.join(',')+'\n'+rows.map(r=>cols.map(c=>r[c]??'').join(',')).join('\n')],{type:'text/csv'}));a.download='cot-backup-'+new Date().toISOString().slice(0,10)+'.csv';a.click()};
 function astRender(){
-  $('astList').innerHTML=ALL.map(a=>`<span class="pill${ui.assets.includes(a)?' on':''}" data-a="${a}">${ui.assets.includes(a)?'✓ ':''}${a}</span>`).join('')+`<span class="pill${ui.cotMain?' on':''}" data-a="__cot">${ui.cotMain?'✓ ':''}COT cards on main page</span>`;
+  const chip=(a,t)=>`<span class="pill${ui.assets.includes(a)?' on':''}" data-a="${a}">${ui.assets.includes(a)?'✓ ':''}${t||a}</span>`;
+  $('astList').innerHTML=`<div class="st">Scored assets — strength bar, editor and COT</div>${ALL.map(a=>chip(a)).join('')}
+    <div class="st" style="margin-top:14px">COT only — no fundamental score</div>${COT_ONLY.map(a=>chip(a,{WTI:'WTI Crude',SPX:'S&P 500',NDX:'Nasdaq',VIX:'VIX',BTC:'Bitcoin',US2Y:'US 2Y',US10Y:'US 10Y'}[a])).join('')}
+    <div class="st" style="margin-top:14px">Main page</div><span class="pill${ui.cotMain?' on':''}" data-a="__cot">${ui.cotMain?'✓ ':''}COT cards on main page</span>`;
   $('astList').querySelectorAll('[data-a]').forEach(p=>p.onclick=()=>{const a=p.dataset.a;if(a==='__cot')ui.cotMain=!ui.cotMain;else ui.assets=ui.assets.includes(a)?ui.assets.filter(x=>x!==a):[...ui.assets,a];
     applyView();setDoc(doc(db,'meta','fxView'),{assets:ui.assets,cotMain:ui.cotMain}).catch(er=>toast('✗ '+er.message,1))});
 }
 function applyView(){ccyOpts();meter();editor();$('cotMain').style.display=ui.cotMain?'':'none';astRender();cotRender()}
 onSnapshot(doc(db,'meta','fxView'),s=>{ui={assets:['USD','XAU'],cotMain:false,...(s.exists()?s.data():{})};applyView()});
 function markSeen(){for(const[m,o]of Object.entries(cotB))try{localStorage.setItem('cotSeen_'+m,o.L.date)}catch{};bell()}
-function bell(){let n=0;for(const a of shownAssets()){const o=cotB[ASSET_MK[a]];if(!o)continue;let s='';try{s=localStorage.getItem('cotSeen_'+ASSET_MK[a])||''}catch{}if(o.L.date>s)n++}document.querySelectorAll('.bellx').forEach(x=>x.style.display=n?'inline':'none')}
+function bell(){let n=0;for(const a of cotAssets()){const o=cotB[ASSET_MK[a]];if(!o)continue;let s='';try{s=localStorage.getItem('cotSeen_'+ASSET_MK[a])||''}catch{}if(o.L.date>s)n++}document.querySelectorAll('.bellx').forEach(x=>x.style.display=n?'inline':'none')}
 document.querySelectorAll('.bellx').forEach(x=>x.addEventListener('click',e=>{if(x.closest('#goFx')||x.closest('.dockb'))return;e.stopPropagation();markSeen()}));
 function cotRender(){
   cotB=cotCalc();
-  $('cot').innerHTML=ui.cotMain?shownAssets().map(a=>[ASSET_MK[a],cotB[ASSET_MK[a]]]).filter(x=>x[1]).map(([m,o])=>cardHTML(m,o)).join('')||'<div class="dim">No COT data for the selected assets yet.</div>':'';
+  $('cot').innerHTML=ui.cotMain?cotAssets().map(a=>[ASSET_MK[a],cotB[ASSET_MK[a]]]).filter(x=>x[1]).map(([m,o])=>cardHTML(m,o)).join('')||'<div class="dim">No COT data for the selected assets yet.</div>':'';
   bell();cotView();gauge();
 }
 onSnapshot(collection(db,'cotReports'),s=>{cotRows=[];s.forEach(d=>cotRows.push(d.data()));cotRender()});
@@ -506,40 +540,48 @@ $('calparse').onclick=()=>{
 };
 $('calimp').onclick=async()=>{
   const rows=[...$('calprev').querySelectorAll('tr')].slice(1).filter(r=>r.cells.length>=7);
-  try{await Promise.all(rows.map(r=>{const c=[...r.cells].map(x=>x.textContent.trim());return addDoc(collection(db,'fxEvents'),{date:c[0],time:c[1],currency:c[2],event:c[3],val1:c[4],val2:c[5],val3:c[6],createdAt:Date.now()})}));
-    $('calprev').innerHTML='';$('calbox').value='';$('calimp').style.display='none';toast('✓ '+rows.length+' events imported');dk(false)}catch(e){toast('✗ '+e.message,1)}
+  try{let applied=0;await Promise.all(rows.map(async r=>{const c=[...r.cells].map(x=>x.textContent.trim()),rec={date:c[0],time:c[1],currency:c[2],event:c[3],val1:c[4],val2:c[5],val3:c[6],createdAt:Date.now()},d=evDT(rec),m=evKey(rec.event,rec.currency),f=ffVals(rec);
+      if(m&&d&&d.getTime()<=Date.now()&&f.a&&!isManual(rec.currency,m[1])){await setDoc(doc(db,'meta','fxFundamentals'),{[rec.currency]:{[m[0]]:{[m[1]]:{prev:f.p,fcst:f.f,actual:f.a}}}},{merge:true});rec.done=true;applied++} // already released: Actual / Forecast / Previous filled straight from the paste
+      return addDoc(collection(db,'fxEvents'),rec)}));
+    $('calprev').innerHTML='';$('calbox').value='';$('calimp').style.display='none';toast('✓ '+rows.length+' events imported'+(applied?' · '+applied+' released value(s) auto-filled':''));dk(false)}catch(e){toast('✗ '+e.message,1)}
 };
 const evDT=e=>{if(!e.date)return null;const m=(e.time||'').match(/^(\d{1,2}):(\d{2})(am|pm)$/i);if(!m)return new Date(e.date+'T00:00:00');let h=+m[1];const ap=m[3].toLowerCase();if(ap==='pm'&&h!==12)h+=12;if(ap==='am'&&h===12)h=0;return new Date(e.date+'T'+String(h).padStart(2,'0')+':'+m[2]+':00')};
 function upcoming(){
   const f=events.filter(e=>{const d=evDT(e);return !e.done&&d&&d>Date.now()}).sort((a,b)=>evDT(a)-evDT(b));
-  $('up').innerHTML=f.length?`<table><tr><th>Date / time</th><th>CCY</th><th>Event</th><th>FF values</th><th></th></tr>`+f.map(e=>`<tr><td class="mono">${esc(e.date)} ${esc(e.time)}</td><td><b>${esc(e.currency)}</b></td><td>${esc(e.event)}</td><td class="dim" style="padding:4px 6px">${[e.val1,e.val2,e.val3].filter(Boolean).map(esc).join(' · ')}</td><td><button class="x" data-id="${e.id}">✕</button></td></tr>`).join('')+'</table>':'<div class="dim">No upcoming events.</div>';
+  $('up').innerHTML=f.length?`<table><tr><th>Date / time</th><th>CCY</th><th>Event</th><th>FF values</th><th></th></tr>`+f.map(e=>`<tr><td class="mono">${esc(e.date)} ${esc(e.time)}</td><td><b>${esc(e.currency)}</b></td><td>${esc(e.event)}</td><td class="dim" style="padding:4px 6px">${[e.val1,e.val2,e.val3].filter(Boolean).map(esc).join(' · ')||'— no figures (no alert) —'}</td><td><button class="x" data-id="${e.id}">✕</button></td></tr>`).join('')+'</table>':'<div class="dim">No upcoming events.</div>';
   $('up').querySelectorAll('.x').forEach(b=>b.onclick=()=>deleteDoc(doc(db,'fxEvents',b.dataset.id)).catch(e=>toast('✗ '+e.message,1)));
 }
-onSnapshot(collection(db,'fxEvents'),s=>{events=[];s.forEach(d=>{const x={id:d.id,...d.data()};if(evKey(x.event))events.push(x)}); // only your 14 indicators; everything else is ignored everywhere (list, popup, notification)
+onSnapshot(collection(db,'fxEvents'),s=>{events=[];s.forEach(d=>{const x={id:d.id,...d.data()};if(evKey(x.event,x.currency))events.push(x)}); // only your 14 indicators; everything else is ignored everywhere (list, popup, notification)
   upcoming();rmRender();autoRoll()});
 /* ---------- pending-data reminder (stays until you add the value) ---------- */
 //<roll>
 /* 15 minutes before a release: this indicator's Actual moves into Previous and Actual is emptied, ready for the new figure.
    Only runs inside the 15-minute window BEFORE the event (never after it), once per indicator, and only after your saved data has loaded. */
+const MANUAL_USD=new Set(['ppi','pce']),isManual=(c,k)=>c==='USD'&&MANUAL_USD.has(k);
+/* ForexFactory column order is Actual | Forecast | Previous; empty cells are dropped, so 3 values = A,F,P ; 2 values before release = F,P */
+function ffVals(e){const v=[e.val1,e.val2,e.val3].map(x=>String(x??'').trim()).filter(Boolean),d=evDT(e),pre=!d||!e.createdAt||e.createdAt<d.getTime();
+  return v.length>=3?{a:v[0],f:v[1],p:v[2]}:(v.length===2&&pre)?{f:v[0],p:v[1]}:(v.length===1&&pre)?{p:v[0]}:{}}
+function rollValues(e,m,c){const man=isManual(e.currency,m[1]),f=ffVals(e);return{prev:(!man&&f.p)?f.p:(c.actual||c.prev||''),fcst:man?'':(f.f||c.fcst||'')}}
+const hasFig=e=>[e.val1,e.val2,e.val3].some(v=>String(v??'').trim());
 let fxLoaded=false;const rolling=new Set();
 function autoRoll(){
   if(!fxLoaded)return;const now=Date.now(),seen=new Set();
   for(const e of events){
-    if(e.done||e.rolled||rolling.has(e.id))continue;
-    const d=evDT(e),m=evKey(e.event);if(!d||!m||!(now>=d-9e5&&now<d))continue;
-    const sibs=events.filter(x=>!x.done&&x.currency===e.currency&&x.date===e.date&&(evKey(x.event)||[]).join()===m.join());
+    if(e.done||e.rolled||rolling.has(e.id)||!hasFig(e))continue;
+    const d=evDT(e),m=evKey(e.event,e.currency);if(!d||!m||!(now>=d-9e5&&now<d))continue;
+    const sibs=events.filter(x=>!x.done&&hasFig(x)&&x.currency===e.currency&&x.date===e.date&&(evKey(x.event,x.currency)||[]).join()===m.join());
     sibs.forEach(x=>rolling.add(x.id));
     const gk=[e.currency,...m,e.date].join('|');if(seen.has(gk))continue;seen.add(gk);
     const c=fx[e.currency]?.[m[0]]?.[m[1]]||{};
-    setDoc(doc(db,'meta','fxFundamentals'),{[e.currency]:{[m[0]]:{[m[1]]:{prev:c.actual||c.prev||'',actual:''}}}},{merge:true})
+    setDoc(doc(db,'meta','fxFundamentals'),{[e.currency]:{[m[0]]:{[m[1]]:{...rollValues(e,m,c),actual:''}}}},{merge:true})
       .then(()=>Promise.all(sibs.map(x=>setDoc(doc(db,'fxEvents',x.id),{rolled:true},{merge:true}))))
-      .then(()=>toast('🔄 '+e.currency+' '+m[1].toUpperCase()+': Actual → Previous, ab naya Actual dalein'))
+      .then(()=>toast('🔄 '+e.currency+' '+m[1].toUpperCase()+': Previous/Forecast set, ab naya Actual dalein'))
       .catch(er=>{sibs.forEach(x=>rolling.delete(x.id));toast('✗ '+er.message,1)});
   }
 }
 //</roll>
 let rmOpen=true;const rmSeen=new Set();
-const pending=()=>{const n=Date.now();return events.filter(e=>{if(e.done)return false;const d=evDT(e);return d&&n>=d-9e5&&n<=+d+432e5})}; // 15 min before .. 12 h after
+const pending=()=>{const n=Date.now();return events.filter(e=>{if(e.done||!hasFig(e))return false;const d=evDT(e);return d&&n>=d-9e5&&n<=+d+432e5})}; // 15 min before .. 12 h after
 const doneEv=ev=>setDoc(doc(db,'fxEvents',ev.id),{done:true,doneAt:Date.now()},{merge:true});
 function rmRender(){
   const p=pending(),w=$('rm');
@@ -550,10 +592,10 @@ function rmRender(){
   $('rmp').style.display=rmOpen?'block':'none';
   if(rmOpen&&!$('rmp').contains(document.activeElement))
     $('rmp').innerHTML=`<div class="st">Data pending <span style="cursor:pointer" id="rmx">— minimise</span></div>`+p.map(e=>{
-      const m=evKey(e.event),late=evDT(e)<Date.now(),lab=m?G[m[0]].i.find(x=>x[0]===m[1])[1]:'';
+      const m=evKey(e.event,e.currency),late=evDT(e)<Date.now(),lab=m?G[m[0]].i.find(x=>x[0]===m[1])[1]:'';
       return `<div class="sub" data-id="${e.id}"><div class="st">${esc(e.currency)} · ${esc(e.time)} · ${late?'<b class="neg">release ho chuka?</b>':'jald'}</div>
       <div style="font-size:13px;margin-bottom:6px">${esc(e.event)}</div>
-      ${m?`<div style="display:flex;gap:6px"><input class="rv" placeholder="Actual" style="flex:1;min-width:0"><button class="ra">Add</button></div><div class="dim">→ ${esc(e.currency)} · ${lab} (pichla actual Previous me shift ho chuka hai)</div>`:''}
+      ${m?`<div style="display:flex;gap:6px">${isManual(e.currency,m[1])?`<input class="rf" placeholder="Forecast y/y ${UNIT[m[1]]||''}" style="flex:1;min-width:0">`:''}<input class="rv" placeholder="Actual ${isManual(e.currency,m[1])?'y/y ':''}${UNIT[m[1]]||''}" style="flex:1;min-width:0"><button class="ra">Add</button></div><div class="dim">→ ${esc(e.currency)} · ${lab}${isManual(e.currency,m[1])?' (y/y manual — FF is m/m)':''}${ffVals(e).f?' · FF forecast '+esc(ffVals(e).f):''}${ffVals(e).p?' · prev '+esc(ffVals(e).p):''}</div>`:''}
       <button class="rs" style="margin-top:4px">Skip</button></div>`}).join('');
 }
 $('rmb').onclick=()=>{rmOpen=!rmOpen;rmRender()};
@@ -562,18 +604,18 @@ $('rmp').onclick=async e=>{
   const c=e.target.closest('[data-id]'),ev=c&&events.find(x=>x.id===c.dataset.id);if(!ev)return;
   if(e.target.classList.contains('rs')){try{await doneEv(ev)}catch(er){toast('✗ '+er.message,1)}return}
   if(e.target.classList.contains('ra')){
-    const v=c.querySelector('.rv').value.trim(),m=evKey(ev.event),cc=ev.currency;
+    const raw=c.querySelector('.rv').value.trim(),m=evKey(ev.event,ev.currency),cc=ev.currency,v=m?withUnit(m[1],raw):raw;
     if(!v){toast('Actual value likhein',1);return}
-    const old=fx[cc]?.[m[0]]?.[m[1]]||{};
-    try{await setDoc(doc(db,'meta','fxFundamentals'),{[cc]:{[m[0]]:{[m[1]]:{prev:old.actual||old.prev||'',actual:v}}}},{merge:true});
-      await Promise.all(events.filter(x=>!x.done&&x.currency===cc&&x.date===ev.date&&(evKey(x.event)||[]).join()===m.join()).map(doneEv));
+    const old=fx[cc]?.[m[0]]?.[m[1]]||{},rf=c.querySelector('.rf'),rv=ev.rolled?{prev:old.prev||'',fcst:old.fcst||''}:rollValues(ev,m,old),fc=rf&&rf.value.trim()?withUnit(m[1],rf.value.trim()):rv.fcst;
+    try{await setDoc(doc(db,'meta','fxFundamentals'),{[cc]:{[m[0]]:{[m[1]]:{prev:rv.prev,fcst:fc,actual:v}}}},{merge:true});
+      await Promise.all(events.filter(x=>!x.done&&x.currency===cc&&x.date===ev.date&&(evKey(x.event,x.currency)||[]).join()===m.join()).map(doneEv));
       toast('✓ '+cc+' '+m[1].toUpperCase()+' added')}catch(er){toast('✗ '+er.message,1)}}
 };
 $('rmp').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('rv'))e.target.closest('[data-id]').querySelector('.ra').click()});
 setInterval(()=>{rmRender();autoRoll()},30000);
 
 if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
-setInterval(()=>{if(!('Notification' in window)||Notification.permission!=='granted')return;events.forEach(e=>{const d=evDT(e);if(!d||e.done)return;const x=d-Date.now();
+setInterval(()=>{if(!('Notification' in window)||Notification.permission!=='granted')return;events.forEach(e=>{const d=evDT(e);if(!d||e.done||!hasFig(e))return;const x=d-Date.now();
   if(x>0&&x<=9e5&&!sessionStorage.getItem('fxN_'+e.id)){sessionStorage.setItem('fxN_'+e.id,1);new Notification('📅 '+e.currency+': '+e.event,{body:e.date+' '+e.time+' — 15 minutes mein!'})}})},60000);
 </script>
 </body>
