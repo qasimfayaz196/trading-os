@@ -746,6 +746,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
+await (await import('./auth.js')).requireUser(db.app);
 
 /* ---- Multi-strategy ("sheet") schema ----
    strategies/{strategyId}                -> { name, startingBalance, order, createdAt }
