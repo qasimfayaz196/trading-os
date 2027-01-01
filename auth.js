@@ -22,16 +22,28 @@ export async function requireUser(app){
   const email=u.email.toLowerCase(), ref=F.doc(db,'access','config');
   const out=async()=>{await A.signOut(auth);location.reload()};
   let cfg,me;
-  try{
-    const s=await F.getDoc(ref);
-    cfg={owner:OWNER,users:{},cards:[],...(s.exists()?s.data():{})};
-    if(email===cfg.owner){
-      let dirty=!s.exists();               // convert entries saved by the earlier version
-      for(const [m,v] of Object.entries(cfg.users)) if(typeof v==='string'){cfg.users[m]=v==='full'?{'*':'edit'}:{journal:'use'};dirty=true}
-      if(dirty) await F.setDoc(ref,cfg);
-      me={'*':'use'};
-    }else me=cfg.users[email];
-  }catch(e){}
+  const ck='_role:'+email, saved=localStorage.getItem(ck);
+  const check=async()=>{
+    const snap=await F.getDocFromServer(ref);
+    const c={owner:OWNER,users:{},cards:[],...(snap.exists()?snap.data():{})};
+    if(email===c.owner){
+      let dirty=!snap.exists();               // convert entries saved by the earlier version
+      for(const [m,v] of Object.entries(c.users)) if(typeof v==='string'){c.users[m]=v==='full'?{'*':'edit'}:{journal:'use'};dirty=true}
+      if(dirty) await F.setDoc(ref,c);
+      return {cfg:c,me:{'*':'use'}};
+    }
+    return c.users[email]?{cfg:c,me:c.users[email]}:null;
+  };
+  const text=r=>JSON.stringify([r.cfg.owner,r.cfg.users,r.cfg.cards,r.me]);
+  if(saved){
+    ({cfg,me}=JSON.parse(saved)); gate.style.display='none';
+    // Check again in the background; reload only if access changed. Firebase rules still protect the data.
+    check().then(r=>{ if(!r){localStorage.removeItem(ck);location.reload()}
+      else if(text(r)!==text({cfg,me})){localStorage.setItem(ck,JSON.stringify(r));location.reload()} })
+      .catch(e=>{if(e.code==='permission-denied'){localStorage.removeItem(ck);location.reload()}});
+  }else{
+    try{const r=await check(); if(r){({cfg,me}=r);localStorage.setItem(ck,JSON.stringify(r))}}catch(e){}
+  }
   cfg??={owner:OWNER,users:{},cards:[]};
   // Students: tools only. Their data stays on their own device.
   let student=false;
@@ -44,7 +56,7 @@ export async function requireUser(app){
     }
   }
   const level=c=>me?.[c]??me?.['*']??'';
-  const stop=(text)=>{gate.append(el('p',text),btn('Home',()=>location.href='index.html'),btn('Use another account',out));return new Promise(()=>{})};
+  const stop=(text)=>{gate.style.display='';gate.append(el('p',text),btn('Home',()=>location.href='index.html'),btn('Use another account',out));return new Promise(()=>{})};
   if(!me) return stop(email+' has no access. Ask the owner, or check your internet.');
   const file=decodeURIComponent(location.pathname);
   const custom=cfg.cards.find(c=>top_&&file.endsWith('/'+c.url));
@@ -53,8 +65,10 @@ export async function requireUser(app){
   const owner=email===cfg.owner;
   let flush=async()=>{};
   if(top_&&!student){
-    try{flush=await sync(db,owner,level,email)}
-    catch(e){gate.append(el('p','Could not load your saved data: '+(e.code||e.message)),btn('Try again',()=>location.reload()));return new Promise(()=>{})}
+    try{const done='_synced:'+email, job=sync(db,owner,level,email);
+      if(localStorage.getItem(done)){let real=async()=>{};job.then(f=>real=f).catch(e=>console.error('Sync failed',e));flush=()=>real()}
+      else{flush=await job;localStorage.setItem(done,'1')}}
+    catch(e){gate.style.display='';gate.append(el('p','Could not load your saved data: '+(e.code||e.message)),btn('Try again',()=>location.reload()));return new Promise(()=>{})}
   }
   gate.remove();
   if(!top_) return;
@@ -69,7 +83,7 @@ export async function requireUser(app){
     document.body.append(el('div','View only: changes will not be saved','position:fixed;left:8px;bottom:8px;z-index:9000;background:#c9a24b;color:#111;padding:6px 12px;font:13px system-ui'));
   if(student){const bar=el('div','','position:fixed;left:8px;bottom:8px;z-index:9000');bar.append(btn('⬇ Backup my data',backup),btn('⬆ Restore',restore));document.body.append(bar)}
   const open=btn('👤 Account',()=>panel(email,cfg,ref,async()=>{
-    await flush();Object.keys(localStorage).filter(local).forEach(k=>{localStorage.removeItem(k);localStorage.removeItem('_c:'+k)});await out()}));
+    await flush();localStorage.removeItem('_synced:'+email);Object.keys(localStorage).filter(local).forEach(k=>{localStorage.removeItem(k);localStorage.removeItem('_c:'+k)});await out()}));
   open.style.cssText+=';position:fixed;right:8px;bottom:8px;z-index:9000';
   document.body.append(open);
   dispatchEvent(new Event('pageshow'));
@@ -150,6 +164,7 @@ function panel(email,cfg,ref,signOut,db=F.getFirestore()){
 const WEEK=7*864e5;
 async function grant(db,email){
   const key='_grant:'+email, old=JSON.parse(localStorage.getItem(key)||'null');
+  if(old&&!old.locked&&Date.now()-old.seen<WEEK&&window===window.top) return old;   // the live watcher checks it
   try{const s=await F.getDocFromServer(F.doc(db,'grants',email));
     if(!s.exists()) return null;
     const g={...s.data(),seen:Date.now()}; localStorage.setItem(key,JSON.stringify(g)); report(db,email,g); return g}
