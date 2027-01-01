@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>6 Month Gold Challenge: $74 to $1,000</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<title>Gold Challenge</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0c2320;--panel:#12312c;--line:#28514a;--text:#f2ecdc;--dim:#9db8b0;--gold:#eab544;--win:#56cf91;--loss:#f07c66}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 'Bricolage Grotesque',system-ui,sans-serif}
-body[dir=rtl]{font-family:'Noto Nastaliq Urdu',serif;line-height:2.3}
 main{max-width:1080px;margin:auto;padding:20px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 h1{font-size:1.3rem;margin:0}h2{font-size:1.15rem;margin:0 0 12px}
@@ -41,21 +40,26 @@ svg{width:100%;height:220px;direction:ltr}
 <main id="app"></main>
 <input type="file" id="file" accept=".json" hidden>
 <script>
-const GOAL=1000,WEEKS=26,FIRST=Date.UTC(2027,0,4),KEY='goldChallenge.v2',W=6048e5;
+let GOAL,WEEKS,FIRST;const KEY='goldChallenge.v2',W=6048e5;
 const T={
-en:{mybal:'My account balance',help:'First time: enter the starting balance. At each week end: enter the balance left in your account (dollars) with the Friday date.',open:'Open My Journal',sync:'Journal sync',next:'Next week target',if:'Estimate, assuming this week’s target is met.',title:'6 Month Gold Challenge (XAU/USD)',week:'Week',target:'Profit target for this week',left:'Remaining this week',done:'Target hit. Stop trading until next week.',made:'Made this week',today:'Today',now:'Current balance',risk:'Max risk next trade (1%)',rw:'1:2 win',add:'My journal: add a trade',date:'Date',side:'Side',lot:'Lot',res:'Result in $ (loss with -)',mist:'Mistake',note:'Note',save:'Add trade',m0:'None',m1:'Overtrading',m2:'Revenge trade',m3:'Moved stop loss',m4:'Lot too big',m5:'FOMO entry',trades:'My trades',del:'Delete',stats:'Where am I losing?',wr:'Win rate',over:'Losses above 1% risk',cnt:'Trades',none:'No trades yet.',cash:'Deposit / withdrawal',amt:'Amount ($), withdrawal with -',dep:'Add deposit or withdrawal',fix:'Account balance ($)',match:'Save balance',road:'Road to $1,000',rep:'Reports',p1:'Weekly',p2:'2 weeks',p3:'3 weeks',p4:'Monthly',p5:'6 months',p6:'Yearly',period:'Period',pl:'Profit / loss',hit:'Targets hit',close:'Closing balance',sched:'All weeks',tg:'Target',start:'Starting balance ($)',exp:'Download backup',imp:'Restore backup',bad:'Enter a valid amount.',sure:'Delete this entry?',rest:'Replace all current data with this backup?',nosave:'Could not save. Download a backup now.',rules:'Stop loss on every trade. Never raise risk to recover a loss.',empty:'Balance is zero. Add a deposit to continue.'},
-ur:{mybal:'میرا اکاؤنٹ بیلنس',help:'پہلی بار: شروع کا بیلنس لکھیں۔ ہر ہفتے کے آخر میں: جمعے کی تاریخ کے ساتھ اکاؤنٹ میں بچا ہوا بیلنس ڈالر میں لکھیں۔',open:'میرا جرنل کھولیں',sync:'جرنل سے رابطہ',next:'اگلے ہفتے کا ٹارگٹ',if:'اندازہ، اگر اس ہفتے کا ٹارگٹ پورا ہو جائے۔',title:'6 ماہ کا گولڈ چیلنج (XAU/USD)',week:'ہفتہ',target:'اس ہفتے کا منافع ٹارگٹ',left:'اس ہفتے باقی',done:'ٹارگٹ پورا ہوا۔ اگلے ہفتے تک ٹریڈنگ بند۔',made:'اس ہفتے کمایا',today:'آج',now:'موجودہ بیلنس',risk:'اگلی ٹریڈ کا زیادہ سے زیادہ رسک (1%)',rw:'1:2 کی جیت',add:'میرا جرنل: ٹریڈ درج کریں',date:'تاریخ',side:'سمت',lot:'لاٹ',res:'نتیجہ $ میں (نقصان - کے ساتھ)',mist:'غلطی',note:'نوٹ',save:'ٹریڈ محفوظ کریں',m0:'کوئی نہیں',m1:'اوور ٹریڈنگ',m2:'بدلے کی ٹریڈ',m3:'stop loss ہٹایا',m4:'بڑا لاٹ',m5:'جلد بازی (FOMO)',trades:'میری ٹریڈز',del:'ہٹائیں',stats:'نقصان کہاں ہو رہا ہے؟',wr:'جیت کا تناسب',over:'1% سے بڑے نقصان',cnt:'ٹریڈز',none:'ابھی کوئی ٹریڈ نہیں۔',cash:'ڈپازٹ / ودڈرال',amt:'رقم ($)، ودڈرال - کے ساتھ',dep:'ڈپازٹ یا ودڈرال درج کریں',fix:'اکاؤنٹ بیلنس ($)',match:'بیلنس محفوظ کریں',road:'$1,000 تک کا سفر',rep:'رپورٹس',p1:'ہفتہ وار',p2:'2 ہفتے',p3:'3 ہفتے',p4:'ماہانہ',p5:'6 ماہ',p6:'سالانہ',period:'مدت',pl:'نفع / نقصان',hit:'پورے ہوئے ٹارگٹ',close:'اختتامی بیلنس',sched:'تمام ہفتے',tg:'ٹارگٹ',start:'شروع کا بیلنس ($)',exp:'بیک اپ ڈاؤن لوڈ کریں',imp:'بیک اپ واپس لائیں',bad:'درست رقم لکھیں۔',sure:'یہ اندراج ہٹا دیں؟',rest:'موجودہ ڈیٹا کی جگہ یہ بیک اپ لائیں؟',nosave:'محفوظ نہیں ہو سکا۔ ابھی بیک اپ لیں۔',rules:'ہر ٹریڈ پر stop loss لگائیں۔ نقصان پورا کرنے کے لیے رسک نہ بڑھائیں۔',empty:'بیلنس صفر ہے۔ جاری رکھنے کے لیے ڈپازٹ درج کریں۔'}};
-let TR=[],sync='…',S={lang:'ur',start:74,cash:[]},msg='',per='p1';
+en:{mybal:'My account balance',help:'At week end, if your broker balance differs, enter it here with the Friday date (optional).',open:'Open My Journal',sync:'Journal sync',next:'Next week target',if:'Estimate, assuming this week’s target is met.',title:'6 Month Gold Challenge (XAU/USD)',week:'Week',target:'Profit target for this week',left:'Remaining this week',done:'Target hit. Stop trading until next week.',made:'Made this week',today:'Today',now:'Current balance',risk:'Max risk next trade (1%)',rw:'1:2 win',add:'My journal: add a trade',date:'Date',side:'Side',lot:'Lot',res:'Result in $ (loss with -)',mist:'Mistake',note:'Note',save:'Add trade',m0:'None',m1:'Overtrading',m2:'Revenge trade',m3:'Moved stop loss',m4:'Lot too big',m5:'FOMO entry',trades:'My trades',del:'Delete',stats:'Where am I losing?',wr:'Win rate',over:'Losses above 1% risk',cnt:'Trades',none:'No trades yet.',cash:'Deposit / withdrawal',amt:'Amount ($), withdrawal with -',dep:'Add deposit or withdrawal',fix:'Account balance ($)',match:'Save balance',road:'Road to $1,000',rep:'Reports',p1:'Weekly',p2:'2 weeks',p3:'3 weeks',p4:'Monthly',p5:'6 months',p6:'Yearly',period:'Period',pl:'Profit / loss',hit:'Targets hit',close:'Closing balance',sched:'All weeks',tg:'Target',start:'Starting balance ($)',exp:'Download backup',imp:'Restore backup',bad:'Enter a valid amount.',sure:'Delete this entry?',rest:'Replace all current data with this backup?',nosave:'Could not save. Download a backup now.',rules:'Stop loss on every trade. Never raise risk to recover a loss.',empty:'Balance is zero. Add a deposit to continue.'}};
+const DEF={start:74,goal:1000,from:'2027-01-04',to:'2027-07-02',cash:[]};
+let TR=[],sync='…',S={...DEF,cash:[]},msg='',per='p1';
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-const $=id=>document.getElementById(id),t=k=>T[S.lang][k];
+const monday=d=>{const x=Date.parse(d);return x+((8-new Date(x).getUTCDay())%7)*864e5};
+const inr=x=>{const d=Date.parse(x.date);return d>=FIRST&&d<FIRST+WEEKS*W};
+function apply(){FIRST=monday(S.from);WEEKS=Math.max(1,Math.floor((Date.parse(S.to)-FIRST)/W)+1);GOAL=S.goal}
+function label(){const m=Math.round(WEEKS*7/30.4375),y=Math.floor(m/12);return m<2?WEEKS+' Week':m<12?m+' Month':m%6==0?m/12+' Year':y+' Year '+m%12+' Month'}
+apply();
+const $=id=>document.getElementById(id),t=k=>T.en[k];
 const money=v=>'<bdi>'+(v<-.004?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'</bdi>';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const iso=d=>new Date(d).toISOString().slice(0,10);
 const today=()=>{const d=new Date();return iso(d-d.getTimezoneOffset()*6e4)};
 const wk=s=>Math.min(WEEKS-1,Math.max(0,Math.floor((Date.parse(s)-FIRST)/W)));
 const rate=(b,i)=>b>0&&b<GOAL?Math.pow(GOAL/b,1/(WEEKS-i))-1:0;
-function run(){const cur=wk(today()),last=Math.max(cur,...TR.concat(S.cash).map(x=>wk(x.date))),rows=[],bad=new Set();let bal=S.start;
- for(let i=0;i<=last;i++){const cash=S.cash.filter(x=>wk(x.date)==i),tr=TR.filter(x=>wk(x.date)==i).sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
+function run(){const cur=wk(today()),last=Math.max(cur,...TR.concat(S.cash).filter(inr).map(x=>wk(x.date))),rows=[],bad=new Set();let bal=S.start;
+ for(let i=0;i<=last;i++){const cash=S.cash.filter(x=>inr(x)&&wk(x.date)==i),tr=TR.filter(x=>inr(x)&&wk(x.date)==i).sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
   const base=bal+cash.reduce((s,x)=>s+(x.fix?0:x.amt),0),target=base*rate(Math.max(base,0),i);let live=base,pl=0;
   const ev=tr.concat(cash.filter(x=>x.fix)).sort((a,b)=>a.date.localeCompare(b.date)||!!a.fix-!!b.fix||a.id-b.id);
   for(const x of ev){if(x.fix){pl+=x.amt-live;live=x.amt}else{if(-x.pl>live*.01+.005)bad.add(x.id);pl+=x.pl;live+=x.pl}}
@@ -72,23 +76,25 @@ function schedule(r){let p=r.bal,out='';for(let i=0;i<WEEKS;i++){const v=r.rows[
   out+=`<tr class="${i==r.cur?'now':''}"><td>${i+1}</td><td><bdi>${iso(FIRST+i*W)}</bdi></td><td>${money(tg)}</td><td>${money(cl)}</td></tr>`}
  return table(['week','date','tg','close'],out)}
 function render(){const r=run(),v=r.rows[r.cur],b=r.bal,left=Math.max(0,v.target-v.pl),td=TR.filter(x=>x.date==today()).reduce((s,x)=>s+x.pl,0);
- document.body.dir=S.lang=='ur'?'rtl':'ltr';document.documentElement.lang=S.lang;
- const f=(id,l,type,val='')=>`<label>${t(l)}<input id="${id}" type="${type}" step="0.01" value="${val}"></label>`;
+ apply();const M=TR.filter(inr);
+ const f=(id,l,type,val='')=>`<label>${t(l)||l}<input id="${id}" type="${type}" step="0.01" value="${val}"></label>`;
  const cell=(l,x)=>`<div>${t(l)}<b>${x}</b></div>`;
- const wins=TR.filter(x=>x.pl>0).length,mis={};TR.forEach(x=>{if(x.m){const o=mis[x.m]=mis[x.m]||{n:0,pl:0};o.n++;o.pl+=x.pl}});
+ const wins=M.filter(x=>x.pl>0).length,mis={};M.forEach(x=>{if(x.m){const o=mis[x.m]=mis[x.m]||{n:0,pl:0};o.n++;o.pl+=x.pl}});
  const nb=v.ok?b:Math.max(b,v.base+v.target),nx=nb*rate(nb,Math.min(r.cur+1,WEEKS-1));
  const pct=Math.max(0,Math.min(100,Math.log(Math.max(b,S.start)/S.start)/Math.log(GOAL/S.start)*100));
- $('app').innerHTML=`<header><h1>${t('title')}</h1><a href="index.html" style="color:var(--gold);margin-inline-start:auto">Trading OS</a><button data-a="lang">${S.lang=='ur'?'English':'اردو'}</button></header>
+ $('app').innerHTML=`<header><h1>${label()} Gold Challenge (XAU/USD)</h1><a href="index.html" style="color:var(--gold);margin-inline-start:auto">Trading OS</a></header>
  <section style="border:2px solid var(--gold)"><h2>${t('week')} <bdi>${r.cur+1} / ${WEEKS}</bdi></h2><div>${t(v.ok?'made':'left')}</div><div class="big">${money(v.ok?v.pl:v.pl<0?v.target-v.pl:left)}</div>
  <div class="bar"><i style="width:${v.target?Math.max(0,Math.min(100,v.pl/v.target*100)):0}%"></i></div>
  <div class="row">${cell('target',money(v.target))}${cell('made',money(v.pl))}${cell('today',money(td))}${cell('now',money(b))}${cell('risk',money(Math.max(0,b)*.01))}${cell('rw',money(Math.max(0,b)*.02))}</div>
- <p class="${v.ok?'win':'dim'}">${b>=GOAL?'🏆 $1,000':b<=0?t('empty'):t(v.ok?'done':'rules')}</p></section><p role="status">${msg}</p>
+ <p class="${v.ok?'win':'dim'}">${b>=GOAL?'🏆 ${money(GOAL)}':b<=0?t('empty'):t(v.ok?'done':'rules')}</p></section><p role="status">${msg}</p>
+ <section><h2>Challenge setup</h2><div class="row">${f('from','Start date','date',S.from)}${f('to','End date','date',S.to)}${f('goal','Goal ($)','number',S.goal)}${f('start','Starting balance ($)','number',S.start)}</div>
+ <button class="main" data-a="setup">Save challenge</button><p class="dim">Starts Monday ${iso(FIRST)} · ${WEEKS} weeks · ${label()} · needs ${(rate(S.start,0)*100).toFixed(2)}% every week${rate(S.start,0)>.03?' (very aggressive)':''}</p></section>
  <section style="border:2px solid var(--win)"><h2>${t('mybal')}</h2><p class="dim">${t('help')}</p>
- ${f('start','start','number',S.start)}${f('fdate','date','date',today())}${f('fix','fix','number')}<button class="main" data-a="fix">${t('match')}</button></section>
- <section><button class="main" data-a="journal">📒 ${t('open')}</button><p class="dim">${t('sync')}: ${sync} (${TR.length})</p>
+ ${f('fdate','date','date',today())}${f('fix','fix','number')}<button class="main" data-a="fix">${t('match')}</button></section>
+ <section><button class="main" data-a="journal">📒 ${t('open')}</button><p class="dim">${t('sync')}: ${sync} (${M.length})</p>
  <h2>${t('next')}</h2><div class="big">${money(nx)}</div><p class="dim">${v.ok?'':t('if')}</p></section>
- <section><h2>${t('stats')}</h2><div class="row">${cell('cnt',TR.length)}${cell('wr',(TR.length?Math.round(wins/TR.length*100):0)+'%')}${cell('over','⚠️ '+r.bad.size)}${Object.entries(mis).map(([k,o])=>`<div>${esc(k)} (${o.n})<b class="${o.pl<0?'loss':'win'}">${money(o.pl)}</b></div>`).join('')}</div></section>
- <section><h2>${t('road')}</h2><div class="bar"><i style="width:${pct}%"></i></div><div class="miles">${[100,200,350,500,750,1000].map(m=>`<div class="${b>=m?'on':''}"><bdi>$${m}</bdi></div>`).join('')}</div></section>
+ <section><h2>${t('stats')}</h2><div class="row">${cell('cnt',M.length)}${cell('wr',(M.length?Math.round(wins/M.length*100):0)+'%')}${cell('over','⚠️ '+r.bad.size)}${Object.entries(mis).map(([k,o])=>`<div>${esc(k)} (${o.n})<b class="${o.pl<0?'loss':'win'}">${money(o.pl)}</b></div>`).join('')}</div></section>
+ <section><h2>Road to ${money(GOAL)}</h2><div class="bar"><i style="width:${pct}%"></i></div><div class="miles">${[1,2,3,4,5,6].map(k=>Math.round(S.start*Math.pow(GOAL/S.start,k/6))).map(m=>`<div class="${b>=m?'on':''}"><bdi>$${m.toLocaleString('en-US')}</bdi></div>`).join('')}</div></section>
  <section><h2>${t('rep')}</h2><select id="per">${[1,2,3,4,5,6].map(i=>`<option value="p${i}" ${per=='p'+i?'selected':''}>${t('p'+i)}</option>`).join('')}</select>${report(r)}</section>
  <section><h2>${t('sched')}</h2>${schedule(r)}</section>
  <section><h2>${t('cash')}</h2>${f('amt','amt','number')}<button data-a="dep">${t('dep')}</button>
@@ -97,6 +103,8 @@ function render(){const r=run(),v=r.rows[r.cur],b=r.bal,left=Math.max(0,v.target
 document.addEventListener('click',e=>{const a=e.target.dataset.a,id=+e.target.dataset.id;if(!a)return;msg='';
  const fail=()=>{msg=t('bad');$('app').querySelector('[role=status]').textContent=msg};
  if(a=='lang'){S.lang=S.lang=='ur'?'en':'ur';return save()}
+ if(a=='setup'){const from=$('from').value,to=$('to').value,goal=+$('goal').value,start=+$('start').value;
+  if(!from||!to||!(start>0)||!(goal>start)||Date.parse(to)<monday(from)){msg=t('bad');return render()}Object.assign(S,{from,to,goal,start});msg='Challenge saved.';return save()}
  if(a=='journal')return openJournal();
  if(a=='dep'||a=='fix'){const amt=parseFloat($(a=='dep'?'amt':'fix').value);if(!isFinite(amt)||(a=='fix'&&amt<0))return fail();S.cash.push({id:Date.now(),date:a=='fix'?$('fdate').value||today():today(),amt,fix:a=='fix'});return save()}
  if(a=='delc'&&confirm(t('sure'))){S.cash=S.cash.filter(x=>x.id!=id);return save()}
@@ -104,8 +112,7 @@ document.addEventListener('click',e=>{const a=e.target.dataset.a,id=+e.target.da
  if(a=='imp')$('file').click()});
 document.addEventListener('change',async e=>{
  if(e.target.id=='per'){per=e.target.value;render()}
- if(e.target.id=='start'){const v=parseFloat(e.target.value);if(v>0&&v<GOAL){S.start=v;save()}}
- if(e.target.id=='file'){try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.cash)||!(d.start>0))throw 0;if(confirm(t('rest'))){S=d;save()}}catch(x){msg=t('bad');render()}e.target.value=''}});
+ if(e.target.id=='file'){try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.cash)||!(d.start>0))throw 0;if(confirm(t('rest'))){S={...DEF,...d};save()}}catch(x){msg=t('bad');render()}e.target.value=''}});
 // Same formula as journal.html. Cent account: the journal's figure is in cents, so divide by 100.
 function dollars(x){const y=x.instrument,d=x.direction=='BUY'?x.exit-x.entry:x.entry-x.exit,
  size=['XAUUSD','XPTUSD','XPDUSD'].includes(y)?100:y=='XAGUSD'?5000:['USOIL','UKOIL'].includes(y)?1000:y=='BTCUSDT'?1:100000;
@@ -114,6 +121,8 @@ function dollars(x){const y=x.instrument,d=x.direction=='BUY'?x.exit-x.entry:x.e
 async function connect(){try{const v='https://www.gstatic.com/firebasejs/12.18.0/firebase-';
  const A=await import(v+'app.js'),F=await import(v+'firestore.js');
  const db=F.getFirestore(A.initializeApp({apiKey:"AIzaSyAHZk_0J62Xs3r6zzgawtcy65QDprrDotA",authDomain:"my-trading-os.firebaseapp.com",projectId:"my-trading-os"}));
+ await (await import('./auth.js')).requireUser(db.app);
+ try{S={...S,...JSON.parse(localStorage.getItem(KEY))};apply();render()}catch(e){}
  const subs={},data={},fail=e=>{sync='❌ '+(e.code||e.message);render()};
  const merge=()=>{TR=Object.values(data).flat();sync='✅';render()};
  F.onSnapshot(F.collection(db,'challengeStrategies'),q=>{const ids=q.docs.map(d=>d.id);
