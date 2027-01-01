@@ -11,9 +11,10 @@ const screen=()=>{const d=el('div','','position:fixed;inset:0;z-index:99999;back
 export async function requireUser(app){
   const auth=A.getAuth(app), db=F.getFirestore(app);
   await auth.authStateReady();
-  const gate=screen(); gate.append(el('h2','My Trading OS'));
+  const gate=screen(); gate.append(el('h2','My Trading OS')); gate.style.display='none';
   const u=auth.currentUser;
   if(!u){
+    gate.style.display='';
     const note=el('p','Sign in to continue.');
     gate.append(note,btn('Sign in with Google',()=>A.signInWithPopup(auth,new A.GoogleAuthProvider())
       .then(()=>location.reload()).catch(e=>note.textContent='Sign in failed: '+e.code)));
@@ -36,12 +37,13 @@ export async function requireUser(app){
   };
   const text=r=>JSON.stringify([r.cfg.owner,r.cfg.users,r.cfg.cards,r.me]);
   if(saved){
-    ({cfg,me}=JSON.parse(saved)); gate.style.display='none';
+    ({cfg,me}=JSON.parse(saved));
     // Check again in the background; reload only if access changed. Firebase rules still protect the data.
     check().then(r=>{ if(!r){localStorage.removeItem(ck);location.reload()}
       else if(text(r)!==text({cfg,me})){localStorage.setItem(ck,JSON.stringify(r));location.reload()} })
       .catch(e=>{if(e.code==='permission-denied'){localStorage.removeItem(ck);location.reload()}});
   }else{
+    gate.style.display='';
     try{const r=await check(); if(r){({cfg,me}=r);localStorage.setItem(ck,JSON.stringify(r))}}catch(e){}
   }
   cfg??={owner:OWNER,users:{},cards:[]};
