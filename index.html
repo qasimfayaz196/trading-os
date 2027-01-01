@@ -66,7 +66,8 @@ table{width:100%;border-collapse:collapse;font-size:11.5px;font-family:'IBM Plex
     <button class="hc" id="jl"><span>📒</span><b>Trading Journal</b><small>Trades, P/L, equity, analytics</small></button>
     <button class="hc" id="goFx"><span>📊</span><b>Fundamentals <i class="bellx">🔔</i></b><small>Scores, COT, calendar</small></button>
     <button class="hc" id="goWb"><span>🖊️</span><b>Whiteboard</b><small>Charts, drawing, lessons</small></button>
-    <a class="hc" href="Gold%20Challenge.html"><span>🏆</span><b>6 Month Gold Challenge</b><small>Weekly targets: $74 to $1,000</small></a>
+    <a class="hc" href="Gold%20Challenge.html"><span>🏆</span><b id="gcName">6 Month Gold Challenge</b><small id="gcSub">Weekly targets: $74 to $1,000</small></a>
+    <script>(function(){function f(){try{var S=JSON.parse(localStorage.getItem('goldChallenge.v2'));if(!S||!S.from)return;var a=Date.parse(S.from);a+=((8-new Date(a).getUTCDay())%7)*864e5;var w=Math.max(1,Math.floor((Date.parse(S.to)-a)/6048e5)+1),m=Math.round(w*7/30.4375),y=Math.floor(m/12),d=m<2?w+' Week':m<12?m+' Month':m%6==0?m/12+' Year':y+' Year '+m%12+' Month';document.getElementById('gcName').textContent=d+' Gold Challenge';document.getElementById('gcSub').textContent='Weekly targets: $'+S.start.toLocaleString('en-US')+' to $'+S.goal.toLocaleString('en-US')}catch(e){}}f();addEventListener('pageshow',f)})()</script>
   </div>
 </div>
 
@@ -194,6 +195,7 @@ import{getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,setDoc,writeBatch
 
 const JOURNAL_URL='journal.html';   // fallback only — the page now finds your journal file by itself (see findJournal)
 const db=getFirestore(initializeApp({apiKey:"AIzaSyAHZk_0J62Xs3r6zzgawtcy65QDprrDotA",authDomain:"my-trading-os.firebaseapp.com",projectId:"my-trading-os",storageBucket:"my-trading-os.firebasestorage.app",messagingSenderId:"1076295999471",appId:"1:1076295999471:web:c24b6e71f435d25a5c201a"}));
+await (await import('./auth.js')).requireUser(db.app);
 try{document.documentElement.dataset.theme=localStorage.getItem('myTradingOsTheme')||'dark'}catch{}
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;function toast(m,e){const t=$('toast');t.textContent=m;t.className=e?'err':'';t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)}
