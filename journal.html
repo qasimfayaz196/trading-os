@@ -728,11 +728,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
-import {
-  getFirestore,
-  collection, addDoc, updateDoc, deleteDoc, doc,
-  onSnapshot, setDoc, getDoc, getDocs, writeBatch
-} from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import {getFirestore,collection as _collection,addDoc as _addDoc,updateDoc as _updateDoc,deleteDoc as _deleteDoc,doc as _doc,onSnapshot as _onSnapshot,setDoc as _setDoc,getDoc as _getDoc,getDocs as _getDocs,writeBatch as _writeBatch} from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAHZk_0J62Xs3r6zzgawtcy65QDprrDotA",
@@ -747,6 +743,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 await (await import('./auth.js')).requireUser(db.app);
+const {collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,setDoc,getDoc,getDocs,writeBatch}=(await import('./auth.js')).store({collection:_collection,addDoc:_addDoc,updateDoc:_updateDoc,deleteDoc:_deleteDoc,doc:_doc,onSnapshot:_onSnapshot,setDoc:_setDoc,getDoc:_getDoc,getDocs:_getDocs,writeBatch:_writeBatch});
 
 /* ---- Multi-strategy ("sheet") schema ----
    strategies/{strategyId}                -> { name, startingBalance, order, createdAt }

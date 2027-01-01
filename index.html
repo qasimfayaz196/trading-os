@@ -191,11 +191,12 @@ renderLists();
 
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
-import{getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,setDoc,writeBatch}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import{getFirestore,collection as _collection,addDoc as _addDoc,deleteDoc as _deleteDoc,doc as _doc,onSnapshot as _onSnapshot,setDoc as _setDoc,writeBatch as _writeBatch}from"https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
 const JOURNAL_URL='journal.html';   // fallback only — the page now finds your journal file by itself (see findJournal)
 const db=getFirestore(initializeApp({apiKey:"AIzaSyAHZk_0J62Xs3r6zzgawtcy65QDprrDotA",authDomain:"my-trading-os.firebaseapp.com",projectId:"my-trading-os",storageBucket:"my-trading-os.firebasestorage.app",messagingSenderId:"1076295999471",appId:"1:1076295999471:web:c24b6e71f435d25a5c201a"}));
 await (await import('./auth.js')).requireUser(db.app);
+const {collection,addDoc,deleteDoc,doc,onSnapshot,setDoc,writeBatch}=(await import('./auth.js')).store({collection:_collection,addDoc:_addDoc,deleteDoc:_deleteDoc,doc:_doc,onSnapshot:_onSnapshot,setDoc:_setDoc,writeBatch:_writeBatch});
 try{document.documentElement.dataset.theme=localStorage.getItem('myTradingOsTheme')||'dark'}catch{}
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;function toast(m,e){const t=$('toast');t.textContent=m;t.className=e?'err':'';t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)}

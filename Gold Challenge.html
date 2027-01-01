@@ -122,12 +122,13 @@ async function connect(){try{const v='https://www.gstatic.com/firebasejs/12.18.0
  const A=await import(v+'app.js'),F=await import(v+'firestore.js');
  const db=F.getFirestore(A.initializeApp({apiKey:"AIzaSyAHZk_0J62Xs3r6zzgawtcy65QDprrDotA",authDomain:"my-trading-os.firebaseapp.com",projectId:"my-trading-os"}));
  await (await import('./auth.js')).requireUser(db.app);
+ const {collection,onSnapshot}=(await import('./auth.js')).store({collection:F.collection,onSnapshot:F.onSnapshot});
  try{S={...S,...JSON.parse(localStorage.getItem(KEY))};apply();render()}catch(e){}
  const subs={},data={},fail=e=>{sync='❌ '+(e.code||e.message);render()};
  const merge=()=>{TR=Object.values(data).flat();sync='✅';render()};
- F.onSnapshot(F.collection(db,'challengeStrategies'),q=>{const ids=q.docs.map(d=>d.id);
+ onSnapshot(collection(db,'challengeStrategies'),q=>{const ids=q.docs.map(d=>d.id);
   for(const id in subs)if(!ids.includes(id)){subs[id]();delete subs[id];delete data[id]}
-  for(const id of ids)if(!subs[id])subs[id]=F.onSnapshot(F.collection(db,'challengeStrategies',id,'trades'),s=>{
+  for(const id of ids)if(!subs[id])subs[id]=onSnapshot(collection(db,'challengeStrategies',id,'trades'),s=>{
    data[id]=s.docs.map(d=>{const x=d.data();return{id:x.createdAt||0,date:x.date,pl:dollars(x),m:x.mistake||''}}).filter(x=>x.date&&isFinite(x.pl));merge()},fail);
   merge()},fail)}catch(e){sync='❌ '+e.message;render()}}
 // Your journal.html, unchanged on GitHub, opened with its own separate database folders.
