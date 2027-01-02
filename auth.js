@@ -77,6 +77,10 @@ export async function requireUser(app){
   }
   gate.remove();
   if(!top_) return;
+  if(!student&&email!==cfg.owner){
+    const now=JSON.stringify(me), again=()=>{localStorage.removeItem('_role:'+email);location.reload()};
+    F.onSnapshot(ref,s=>{if(!s.metadata.fromCache&&s.exists()&&JSON.stringify(s.data().users[email])!==now) again()},e=>{if(e.code==='permission-denied') again()});
+  }
   // Home page: show only the cards this person may open, plus cards added later.
   const grid=document.querySelector('.cards');
   if(grid){
@@ -138,21 +142,37 @@ function panel(email,cfg,ref,signOut,db=F.getFirestore()){
   const cards=[...BASE,...cfg.cards], nameOf=id=>cards.find(c=>c.id===id)?.name||(id==='*'?'All cards':id);
   const LEVELS=[['view','View only (sees my data)'],['use','Use (own data on their device)'],['edit','Edit my data']];
   const msg=el('p','','font-weight:bold;color:#4fae8e');
-  const gmail=m=>open('https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(m)+'&su=My%20Trading%20OS&body='+encodeURIComponent('Open this link and sign in with '+m+': '+new URL('index.html',location.href)),'_blank');
+  // Puts a designed email on the clipboard and opens Gmail; paste it into the message and press Send.
+  const gmail=async m=>{
+    const link=new URL('index.html',location.href).href, esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+    const words={view:'View only',use:'Use with your own data',edit:'View and edit'};
+    const items=Object.entries(had[m]||{}).map(([id,v])=>[nameOf(id),words[v]||v]);
+    const subject='You have been given access to My Trading OS';
+    const text='Hello,\n\nYou have been given access to My Trading OS.\n\n'+items.map(([n,v])=>'• '+n+': '+v).join('\n')+'\n\nOpen: '+link+'\nSign in with Google using: '+m+'\n\nRegards,\nMy Trading OS';
+    const html='<div style="max-width:520px;font-family:Arial,sans-serif;border:1px solid #ddd;border-radius:10px;overflow:hidden"><div style="background:#12141a;color:#c9a24b;padding:20px;font-size:22px;font-weight:bold">My Trading OS</div><div style="padding:22px;color:#222"><p>Hello,</p><p>You have been given access to <b>My Trading OS</b>.</p><table style="border-collapse:collapse;width:100%">'
+      +items.map(([n,v])=>'<tr><td style="border:1px solid #ddd;padding:8px"><b>'+esc(n)+'</b></td><td style="border:1px solid #ddd;padding:8px">'+esc(v)+'</td></tr>').join('')
+      +'</table><p style="margin:24px 0"><a href="'+link+'" style="background:#c9a24b;color:#111;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold">Open My Trading OS</a></p><p>Sign in with Google using <b>'+esc(m)+'</b>.</p><p>Regards,<br>My Trading OS</p></div></div>';
+    let copied=true;
+    const job=navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]).catch(()=>copied=false);
+    await job;
+    const win=open('https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(m)+'&su='+encodeURIComponent(subject)+(copied?'':'&body='+encodeURIComponent(text)),'_blank');
+    msg.textContent=!win?'Allow pop-ups for this site, then press the button again.':copied?'Email copied. In Gmail, click the message area, press Ctrl+V, then Send.':'Check the draft in Gmail, then press Send.';
+  };
   const persist=async next=>{await F.setDoc(ref,next);Object.assign(cfg,next);
     localStorage.setItem('_role:'+email,JSON.stringify({cfg,me:{'*':'use'}}))};
   const run=async job=>{msg.textContent='Saving…';try{await job();msg.textContent='Saved ✓';return true}catch(e){msg.textContent='Not saved: '+(e.code||e.message);return false}};
   const share=box('Give access'); p.insertBefore(msg,share);
   const step=el('div'); share.append(step);
   const clear=()=>step.textContent='';
+  const had={};
   const one=(who='')=>{clear();const i=input('name@gmail.com');i.value=who;
     step.append(el('p','1. Email'),i,btn('Next',()=>{const m=i.value.trim().toLowerCase();if(!valid(m)||m===cfg.owner) return msg.textContent='Enter another person’s email.';msg.textContent='';two(m)}))};
   const two=m=>{clear();step.append(el('p','2. Which cards for '+m+'?'));
-    const ticks=cards.map(c=>{const l=el('label','','display:block;margin:6px'),t=el('input');t.type='checkbox';t.value=c.id;l.append(t,' '+c.name);step.append(l);return t});
+    const ticks=cards.map(c=>{const l=el('label','','display:block;margin:6px'),t=el('input');t.type='checkbox';t.value=c.id;t.checked=!!(had[m]?.[c.id]||had[m]?.['*']);l.append(t,' '+c.name);step.append(l);return t});
     step.append(btn('Back',()=>one(m)),btn('Next',()=>{const chosen=ticks.filter(t=>t.checked).map(t=>t.value);if(!chosen.length) return msg.textContent='Tick at least one card.';msg.textContent='';three(m,chosen)}))};
   const three=(m,chosen)=>{clear();step.append(el('p','3. What may '+m+' do?'));
     const picks=chosen.map(id=>{const row=el('p',nameOf(id)+'  '),sel=el('select','','padding:6px');
-      for(const [v,t] of LEVELS){const o=el('option',t);o.value=v;sel.append(o)} row.append(sel);step.append(row);return [id,sel]});
+      for(const [v,t] of LEVELS){const o=el('option',t);o.value=v;sel.append(o)} row.append(sel);sel.value=had[m]?.[id]||had[m]?.['*']||'view';step.append(row);return [id,sel]});
     step.append(btn('Back',()=>two(m)),btn('Save',async()=>{
       const access=Object.fromEntries(picks.map(([id,sel])=>[id,sel.value])), users={...cfg.users};
       const ownOnly=Object.values(access).every(v=>v==='use');
@@ -160,7 +180,7 @@ function panel(email,cfg,ref,signOut,db=F.getFirestore()){
         if(ownOnly){delete users[m];await F.setDoc(F.doc(db,'grants',m),{cards:chosen,locked:false,ts:Date.now()})}
         else{users[m]=access;await F.deleteDoc(F.doc(db,'grants',m))}
         await persist({...cfg,users})});
-      if(ok){clear();step.append(el('p','Access saved. The email is not sent automatically.'),btn('Open Gmail, then press Send',()=>gmail(m)),btn('Add another',()=>one()));list()}
+      if(ok){clear();step.append(el('p','Access saved. The email is not sent automatically.'),btn('Create email',()=>{had[m]=Object.fromEntries(picks.map(([id,sel])=>[id,sel.value]));gmail(m)}),btn('Add another',()=>one()));list()}
     }))};
   one();
   const people=box('People with access'), rows=el('div'); people.append(rows);
@@ -169,6 +189,9 @@ function panel(email,cfg,ref,signOut,db=F.getFirestore()){
     try{const [a,b]=await Promise.all([F.getDocs(F.collection(db,'grants')),F.getDocs(F.collection(db,'status'))]);g=a.docs;st=b.docs.map(d=>d.data())}
     catch(e){msg.textContent='Could not load students: '+e.code}
     rows.textContent='';
+    for(const k in had) delete had[k];
+    for(const d of g) had[d.id]=Object.fromEntries(d.data().cards.map(c=>[c,'use']));
+    Object.assign(had,cfg.users);
     const line=(m,text,...buttons)=>{const r=el('div','','margin:10px 0');r.append(el('p',m+' · '+text),btn('Change',()=>one(m)),btn('Gmail',()=>gmail(m)),...buttons);rows.append(r)};
     for(const [m,have] of Object.entries(cfg.users)) line(m,Object.entries(have).map(([k,v])=>nameOf(k)+': '+v).join(', '),
       btn('Remove',async()=>{const users={...cfg.users};delete users[m];if(await run(()=>persist({...cfg,users})))list()}));
@@ -203,7 +226,8 @@ function report(db,email,g){
 }
 function watch(db,email,first){
   let now=first;
-  F.onSnapshot(F.doc(db,'grants',email),s=>{ if(!s.exists()||s.metadata.fromCache) return;
+  F.onSnapshot(F.doc(db,'grants',email),s=>{ if(s.metadata.fromCache) return;
+    if(!s.exists()){localStorage.removeItem('_grant:'+email);location.reload();return}
     const g={...s.data(),seen:Date.now()}; localStorage.setItem('_grant:'+email,JSON.stringify(g)); report(db,email,g);
     const changed=g.ts!==now.ts; now=g; if(changed) location.reload()});
   addEventListener('online',()=>location.reload());
