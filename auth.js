@@ -58,6 +58,9 @@ export async function requireUser(app){
     }
   }
   const level=c=>me?.[c]??me?.['*']??'';
+  const cardFor=n=>/^challenge/.test(n)?'challenge':/^(cot|fx)/.test(n)?'fundamentals':n==='meta'&&!level('journal')?(level('fundamentals')?'fundamentals':'challenge'):'journal';
+  globalThis.__local=n=>email!==cfg.owner&&level(cardFor(n))==='use';
+  if(email!==cfg.owner) globalThis.__student=email;
   const stop=(text)=>{gate.style.display='';gate.append(el('p',text),btn('Home',()=>location.href='index.html'),btn('Use another account',out));return new Promise(()=>{})};
   if(!me) return stop(email+' has no access. Ask the owner, or check your internet.');
   const file=decodeURIComponent(location.pathname);
@@ -83,7 +86,7 @@ export async function requireUser(app){
   }
   if(!owner&&!student&&!Object.values(me).some(v=>v!=='view'))
     document.body.append(el('div','View only: changes will not be saved','position:fixed;left:8px;bottom:8px;z-index:9000;background:#c9a24b;color:#111;padding:6px 12px;font:13px system-ui'));
-  if(student){const bar=el('div','','position:fixed;left:8px;bottom:8px;z-index:9000');bar.append(btn('⬇ Backup my data',backup),btn('⬆ Restore',restore));document.body.append(bar)}
+  if(email!==cfg.owner&&Object.values(me).includes('use')){const bar=el('div','','position:fixed;left:8px;bottom:8px;z-index:9000');bar.append(btn('⬇ Backup my data',backup),btn('⬆ Restore',restore));document.body.append(bar)}
   const open=btn('👤 Account',()=>panel(email,cfg,ref,async()=>{
     await flush();localStorage.removeItem('_synced:'+email);Object.keys(localStorage).filter(local).forEach(k=>{localStorage.removeItem(k);localStorage.removeItem('_c:'+k)});await out()}));
   open.style.cssText+=';position:fixed;right:8px;bottom:8px;z-index:9000';
@@ -94,7 +97,7 @@ export async function requireUser(app){
 // Copies browser-saved data (whiteboard, challenge settings) to Firestore and back.
 async function sync(db,owner,level,email){
   const SIZE=250000, cardOf=k=>k.startsWith('goldChallenge')?'challenge':'whiteboard';
-  const cards=['challenge','whiteboard'].filter(level);
+  const cards=['challenge','whiteboard'].filter(c=>owner?level(c):['view','edit'].includes(level(c)));
   if(!cards.length) return async()=>{};
   const own=c=>!owner&&level(c)==='use';
   const col=c=>own(c)?F.collection(db,'users',email,'sync'):F.collection(db,'sync');
@@ -129,38 +132,60 @@ function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>
 function panel(email,cfg,ref,signOut,db=F.getFirestore()){
   const p=screen(); p.append(el('h2','Account'),el('p',email),btn('Close',()=>p.remove()),btn('Sign out',signOut));
   if(email!==cfg.owner) return;
-  const again=()=>{p.remove();panel(email,cfg,ref,signOut)};
-  const save=async next=>{try{await F.setDoc(ref,next);Object.assign(cfg,next);again();alert('Saved')}catch(e){alert('Not saved: '+e.code)}};
+  const box=t=>{const d=el('div','','max-width:520px;margin:18px auto;padding:14px;border:1px solid #333;border-radius:10px');d.append(el('h3',t));p.append(d);return d};
   const input=hint=>{const i=el('input','','padding:8px;margin:6px;width:260px');i.placeholder=hint;return i};
   const valid=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
-  const cards=[{id:'*',name:'All cards (including future ones)'},...BASE,...cfg.cards];
-  const box=(title)=>{const d=el('div','','max-width:520px;margin:18px auto;padding:14px;border:1px solid #333;border-radius:10px');d.append(el('h3',title));p.append(d);return d};
-  const editor=(parent,m,have)=>{
-    const picks={};
-    for(const c of cards){const row=el('label',c.name,'display:flex;justify-content:space-between;gap:10px;margin:6px 0;text-align:left'), sel=el('select');
-      for(const [v,t] of [['','No access'],['view','View my data (read only)'],['edit','Edit my data']]){const o=el('option',t);o.value=v;sel.append(o)}
-      sel.value=have[c.id]||'';picks[c.id]=sel;row.append(sel);parent.append(row)}
-    parent.append(btn('Save access',()=>{const who=typeof m==='string'?m:m.value.trim().toLowerCase();
-      if(!valid(who)||who===cfg.owner) return alert('Enter another person’s email.');
-      const access={};for(const id in picks) if(picks[id].value) access[id]=picks[id].value;
-      if(!Object.keys(access).length) return alert('Choose at least one card.');
-      save({...cfg,users:{...cfg.users,[who]:access}})}));
-  };
-  const add=box('Share with a person'), who=input('name@gmail.com'); add.append(who); editor(add,who,{});
-  for(const [m,have] of Object.entries(cfg.users)){const d=box(m);editor(d,m,have);
-    d.append(btn('Send link',()=>location.href='mailto:'+m+'?subject=My Trading OS&body='+encodeURIComponent('Sign in with '+m+': '+new URL('index.html',location.href))),
-      btn('Remove all access',()=>{const users={...cfg.users};delete users[m];save({...cfg,users})}))}
+  const cards=[...BASE,...cfg.cards], nameOf=id=>cards.find(c=>c.id===id)?.name||(id==='*'?'All cards':id);
+  const LEVELS=[['view','View only (sees my data)'],['use','Use (own data on their device)'],['edit','Edit my data']];
+  const msg=el('p','','font-weight:bold;color:#4fae8e');
+  const gmail=m=>open('https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(m)+'&su=My%20Trading%20OS&body='+encodeURIComponent('Open this link and sign in with '+m+': '+new URL('index.html',location.href)),'_blank');
+  const persist=async next=>{await F.setDoc(ref,next);Object.assign(cfg,next);
+    localStorage.setItem('_role:'+email,JSON.stringify({cfg,me:{'*':'use'}}))};
+  const run=async job=>{msg.textContent='Saving…';try{await job();msg.textContent='Saved ✓';return true}catch(e){msg.textContent='Not saved: '+(e.code||e.message);return false}};
+  const share=box('Give access'); p.insertBefore(msg,share);
+  const step=el('div'); share.append(step);
+  const clear=()=>step.textContent='';
+  const one=(who='')=>{clear();const i=input('name@gmail.com');i.value=who;
+    step.append(el('p','1. Email'),i,btn('Next',()=>{const m=i.value.trim().toLowerCase();if(!valid(m)||m===cfg.owner) return msg.textContent='Enter another person’s email.';msg.textContent='';two(m)}))};
+  const two=m=>{clear();step.append(el('p','2. Which cards for '+m+'?'));
+    const ticks=cards.map(c=>{const l=el('label','','display:block;margin:6px'),t=el('input');t.type='checkbox';t.value=c.id;l.append(t,' '+c.name);step.append(l);return t});
+    step.append(btn('Back',()=>one(m)),btn('Next',()=>{const chosen=ticks.filter(t=>t.checked).map(t=>t.value);if(!chosen.length) return msg.textContent='Tick at least one card.';msg.textContent='';three(m,chosen)}))};
+  const three=(m,chosen)=>{clear();step.append(el('p','3. What may '+m+' do?'));
+    const picks=chosen.map(id=>{const row=el('p',nameOf(id)+'  '),sel=el('select','','padding:6px');
+      for(const [v,t] of LEVELS){const o=el('option',t);o.value=v;sel.append(o)} row.append(sel);step.append(row);return [id,sel]});
+    step.append(btn('Back',()=>two(m)),btn('Save',async()=>{
+      const access=Object.fromEntries(picks.map(([id,sel])=>[id,sel.value])), users={...cfg.users};
+      const ownOnly=Object.values(access).every(v=>v==='use');
+      const ok=await run(async()=>{
+        if(ownOnly){delete users[m];await F.setDoc(F.doc(db,'grants',m),{cards:chosen,locked:false,ts:Date.now()})}
+        else{users[m]=access;await F.deleteDoc(F.doc(db,'grants',m))}
+        await persist({...cfg,users})});
+      if(ok){clear();step.append(el('p','Access saved. The email is not sent automatically.'),btn('Open Gmail, then press Send',()=>gmail(m)),btn('Add another',()=>one()));list()}
+    }))};
+  one();
+  const people=box('People with access'), rows=el('div'); people.append(rows);
+  async function list(){
+    let g=[],st=[];
+    try{const [a,b]=await Promise.all([F.getDocs(F.collection(db,'grants')),F.getDocs(F.collection(db,'status'))]);g=a.docs;st=b.docs.map(d=>d.data())}
+    catch(e){msg.textContent='Could not load students: '+e.code}
+    rows.textContent='';
+    const line=(m,text,...buttons)=>{const r=el('div','','margin:10px 0');r.append(el('p',m+' · '+text),btn('Change',()=>one(m)),btn('Gmail',()=>gmail(m)),...buttons);rows.append(r)};
+    for(const [m,have] of Object.entries(cfg.users)) line(m,Object.entries(have).map(([k,v])=>nameOf(k)+': '+v).join(', '),
+      btn('Remove',async()=>{const users={...cfg.users};delete users[m];if(await run(()=>persist({...cfg,users})))list()}));
+    for(const d of g){const x=d.data(),m=d.id,dev=st.filter(v=>v.email===m),done=dev.length&&dev.every(v=>v.ts===x.ts&&v.locked);
+      line(m,x.cards.map(nameOf).join(', ')+': use · '+(x.locked?(done?'✅ Locked':'❌ Lock pending'):'Active'),
+        btn(x.locked?'Unlock':'Lock',async()=>{if(await run(()=>F.setDoc(F.doc(db,'grants',m),{cards:x.cards,locked:!x.locked,ts:Date.now()})))list()}))}
+  }
+  list();
   const nc=box('Add a new card'), name=input('Card name'), url=input('File name, e.g. notes.html');
   nc.append(name,url,btn('Add card',()=>{const n=name.value.trim(),f=url.value.trim();
-    if(!n||!/^[\w -]+\.html$/.test(f)) return alert('Enter a name and an .html file name.');
-    save({...cfg,cards:[...cfg.cards,{id:'c'+Date.now(),name:n,url:f}]})}));
-  for(const c of cfg.cards){const row=el('p',c.name+' · '+c.url);row.append(btn('Remove',()=>save({...cfg,cards:cfg.cards.filter(x=>x.id!==c.id)})));nc.append(row)}
-  students(box('Students (tools only, data stays with them)'),db);
+    if(!n||!/^[\w -]+\.html$/.test(f)) return msg.textContent='Enter a name and an .html file name.';
+    run(()=>persist({...cfg,cards:[...cfg.cards,{id:'c'+Date.now(),name:n,url:f}]}))}));
   const own=box('Change owner email'), next=input('new-owner@gmail.com');
   own.append(next,btn('Make owner',()=>{const m=next.value.trim().toLowerCase();
     if(!valid(m)||m===cfg.owner) return;
-    if(prompt('Type the new owner email again to confirm:')?.trim().toLowerCase()!==m) return alert('Emails did not match.');
-    const users={...cfg.users,[cfg.owner]:{'*':'edit'}};delete users[m];save({...cfg,owner:m,users})}));
+    if(prompt('Type the new owner email again to confirm:')?.trim().toLowerCase()!==m) return;
+    const users={...cfg.users,[cfg.owner]:{'*':'edit'}};delete users[m];run(()=>persist({...cfg,owner:m,users}))}));
 }
 
 const WEEK=7*864e5;
@@ -183,24 +208,6 @@ function watch(db,email,first){
     const changed=g.ts!==now.ts; now=g; if(changed) location.reload()});
   addEventListener('online',()=>location.reload());
   setInterval(()=>{const g=JSON.parse(localStorage.getItem('_grant:'+email));if(!g.locked&&Date.now()-g.seen>WEEK)location.reload()},36e5);
-}
-async function students(box,db){
-  const who=el('input','','padding:8px;margin:6px;width:260px'); who.placeholder='student@gmail.com'; box.append(who);
-  const ticks=BASE.map(c=>{const l=el('label',c.name+' ','margin:6px;display:inline-block'),i=el('input');i.type='checkbox';i.value=c.id;l.append(i);box.append(l);return i});
-  const list=el('div'); 
-  const set=async(m,cards,locked)=>{try{await F.setDoc(F.doc(db,'grants',m),{cards,locked,ts:Date.now()});await show()}catch(e){alert('Not saved: '+e.code)}};
-  box.append(btn('Give access',()=>{const m=who.value.trim().toLowerCase(),cards=ticks.filter(t=>t.checked).map(t=>t.value);
-    if(!m.includes('@')||!cards.length) return alert('Enter an email and tick at least one card.'); set(m,cards,false)}),list);
-  async function show(){
-    const [g,s]=await Promise.all([F.getDocs(F.collection(db,'grants')),F.getDocs(F.collection(db,'status'))]);
-    const all=s.docs.map(d=>d.data()); list.textContent='';
-    g.forEach(d=>{const x=d.data(),m=d.id,dev=all.filter(v=>v.email===m),done=dev.length&&dev.every(v=>v.ts===x.ts&&v.locked);
-      const row=el('p',m+' · '+x.cards.join(', ')+' · '+(x.locked?(done?'✅ Locked':'❌ Lock pending'):'Active'));
-      row.append(btn(x.locked?'Unlock':'Lock',()=>set(m,x.cards,!x.locked)),
-        btn('Send link',()=>location.href='mailto:'+m+'?subject=My Trading OS&body='+encodeURIComponent('Sign in with '+m+': '+new URL('index.html',location.href))));
-      list.append(row)});
-  }
-  show().catch(e=>list.textContent='Could not load: '+e.code);
 }
 function backup(){
   const d={};for(const k of Object.keys(localStorage)) if(local(k)||k.startsWith('_stu:'+globalThis.__student)) d[k]=localStorage.getItem(k);
@@ -234,5 +241,11 @@ export function store(real){
     onSnapshot:(r,next)=>{const f=()=>(next.next||next)(read(r));subs.add(f);const other=e=>{if(e.key===key())f()};addEventListener('storage',other);queueMicrotask(f);return()=>{subs.delete(f);removeEventListener('storage',other)}},
     query:r=>r,orderBy:()=>null,serverTimestamp:()=>Date.now()
   };
-  return Object.fromEntries(Object.keys(real).map(n=>[n,(...x)=>globalThis.__student&&mine[n]?mine[n](...x):real[n](...x)]));
+  const here=(b,p)=>b?.local||(b?.type==='firestore'&&p.length&&globalThis.__local?.(p[0]));
+  return Object.fromEntries(Object.keys(real).map(n=>[n,(...x)=>{
+    if(n==='collection'||n==='doc') return (here(x[0],x.slice(1))?mine:real)[n](...x);
+    if(n==='writeBatch'){let a,b;const L=()=>a??=mine.writeBatch(),R=()=>b??=real.writeBatch(...x);
+      const pick=op=>(r,...v)=>{(r.local?L():R())[op](r,...v)};
+      return {set:pick('set'),update:pick('update'),delete:pick('delete'),commit:async()=>{await a?.commit();await b?.commit()}}}
+    return (x[0]?.local?mine:real)[n](...x)}]));
 }
